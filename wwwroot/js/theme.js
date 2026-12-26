@@ -1,8 +1,8 @@
 /**
- * EJLAcademy - Gerenciador de Tema Claro e Escuro
+ * EJ Academy - Gerenciador de Tema Claro e Escuro
  */
 (function () {
-    const STORAGE_KEY = 'ejlacademy-theme';
+    const STORAGE_KEY = 'ejacademy-theme';
 
     // Recupera tema preferido ou salvo
     function getPreferredTheme() {

@@ -26,7 +26,13 @@ public class LerModel : PageModel
             return NotFound("Livro não encontrado.");
         }
 
-        var caminhoFisico = Path.Combine(_env.WebRootPath, "uploads", "livros", livro.NomeArquivoPdf);
+        var baseLivrosDir = Path.GetFullPath(Path.Combine(_env.WebRootPath, "uploads", "livros"));
+        var nomeSeguro = Path.GetFileName(livro.NomeArquivoPdf);
+        var caminhoFisico = Path.GetFullPath(Path.Combine(baseLivrosDir, nomeSeguro));
+        if (!caminhoFisico.StartsWith(baseLivrosDir + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            return NotFound("Livro não encontrado.");
+        }
 
         // Se o arquivo físico não existir (ex: seed virtual), entrega um PDF padrão explicativo
         if (!System.IO.File.Exists(caminhoFisico))

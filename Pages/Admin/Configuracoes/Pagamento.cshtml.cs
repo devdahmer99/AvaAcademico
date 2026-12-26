@@ -32,9 +32,9 @@ public class PagamentoModel : PageModel
             Configuracao = new ConfiguracaoPagamento
             {
                 ProvedorPadrao = "PixDireto",
-                ChavePix = "contato@ejlacademy.com.br",
+                ChavePix = "contato@ejsistemaseautomacao.com.br",
                 TipoChavePix = "Email",
-                NomeBeneficiarioPix = "EJL Academy",
+                NomeBeneficiarioPix = "EJ Academy",
                 CidadeBeneficiarioPix = "Sao Paulo",
                 ModoSandbox = true
             };

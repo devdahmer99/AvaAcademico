@@ -1,34 +1,60 @@
 using AvaAcademico.Data;
 using AvaAcademico.Models;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddRazorPages();
 builder.Services.AddDbContext<AvaContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+var keysPath = Environment.GetEnvironmentVariable("ASPNETCORE_DATAPROTECTION_KEYS_PATH")
+    ?? "/home/app/.aspnet/DataProtection-Keys";
+Directory.CreateDirectory(keysPath);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
+    .SetApplicationName("AvaAcademico");
+
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
-    options.Password.RequiredLength = 6;
-    options.Password.RequireDigit = false;
-    options.Password.RequireLowercase = false;
-    options.Password.RequireUppercase = false;
-    options.Password.RequireNonAlphanumeric = false;
+    options.Password.RequiredLength = 10;
+    options.Password.RequireDigit = true;
+    options.Password.RequireLowercase = true;
+    options.Password.RequireUppercase = true;
+    options.Password.RequireNonAlphanumeric = true;
     options.SignIn.RequireConfirmedAccount = false;
+
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.AllowedForNewUsers = true;
 })
     .AddEntityFrameworkStores<AvaContext>()
     .AddDefaultTokenProviders();
 
 builder.Services.ConfigureApplicationCookie(options =>
-    {
-        options.LoginPath = "/Conta/Login";
-        options.AccessDeniedPath = "/Conta/Login";
-        options.SlidingExpiration = true;
-    });
+{
+    options.LoginPath = "/Conta/Login";
+    options.AccessDeniedPath = "/Conta/Login";
+    options.SlidingExpiration = true;
+    options.ExpireTimeSpan = TimeSpan.FromHours(4);
+    options.Cookie.Name = "__Host-AvaAcademico.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+    options.Cookie.Name = "__Host-AvaAcademico.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
 
 var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
 var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
@@ -45,37 +71,30 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
 }
 
 builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("AdminOnly", policy => policy.RequireRole("Administrador"));
-    });
-
-builder.WebHost.ConfigureKestrel(serverOptions =>
-    {
-        serverOptions.Limits.MaxRequestBodySize = 524288000;
-    });
-
-builder.Services.Configure<FormOptions>(options =>
-    {
-        options.MultipartBodyLengthLimit = 524288000;
-    });
-
-builder.Services.Configure<IISServerOptions>(options =>
 {
-    options.MaxRequestBodySize = 524288000; // 500MB no IIS InProcess
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Administrador"));
 });
 
-builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+builder.WebHost.ConfigureKestrel(serverOptions =>
 {
-    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    serverOptions.AddServerHeader = false;
+    serverOptions.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+});
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 209715200;
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
 
-// Serviços de Laboratório Prático e Docker
 builder.Services.AddScoped<AvaAcademico.Services.IDockerService, AvaAcademico.Services.DockerService>();
 builder.Services.AddHostedService<AvaAcademico.Services.LabCleanupBackgroundService>();
-
-// Serviços de Gamificação e Badges
 builder.Services.AddScoped<AvaAcademico.Services.IGamificacaoService, AvaAcademico.Services.GamificacaoService>();
 
 var app = builder.Build();
@@ -104,13 +123,12 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
 
 app.MapStaticAssets();
 app.MapRazorPages()
    .WithStaticAssets();
 
-
 await SeedData.InitializeAsync(app.Services);
-
 
 app.Run();

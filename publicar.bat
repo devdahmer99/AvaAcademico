@@ -1,7 +1,7 @@
 @echo off
-title Publicando EJLAcademy AVA no IIS...
+title Publicando EJ Academy AVA no IIS...
 echo ========================================================
-echo Publicando atualizacoes do EJLAcademy AVA no IIS
+echo Publicando atualizacoes do EJ Academy AVA no IIS
 echo ========================================================
 echo.
 

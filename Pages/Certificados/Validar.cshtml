@@ -1,83 +1,257 @@
 @page
 @model AvaAcademico.Pages.Certificados.ValidarModel
 @{
-    ViewData["Title"] = "Validação Pública de Certificados";
-}
+    bool isAuth = User.Identity?.IsAuthenticated == true;
+    var certEncontrado = Model.CertificadoEncontrado;
+    var ogTitle = certEncontrado != null
+        ? $"Certificado Verificado — {certEncontrado.Curso.Titulo} • {(certEncontrado.Usuario.NomeCompleto ?? certEncontrado.Usuario.UserName)} | EJ Academy"
+        : "Validação Oficial de Certificados — EJ Academy";
+    var ogDesc = certEncontrado != null
+        ? $"Credencial oficial emitida pela EJ Academy ({certEncontrado.CargaHorariaHoras}h, {Model.ModulosCurso.Count} módulos, {Model.TotalAulasCurso} aulas). Código: {certEncontrado.CodigoAutenticidade} • SHA-256: {Model.AssinaturaDigital}."
+        : "Consulte a autenticidade e assinatura digital de certificados emitidos pela EJ Academy.";
 
-<div class="container py-4" style="max-width: 800px;">
-    <div class="text-center mb-5">
-        <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px;">
-            <i class="bi bi-shield-check fs-1"></i>
-        </div>
-        <h2 class="fw-bold text-dark mb-1">Validação de Certificados Oficiais</h2>
-        <p class="text-muted">Consulte a autenticidade e validade de certificados emitidos pela EJLAcademy.</p>
-    </div>
-
-    <!-- Campo de Busca -->
-    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-        <form method="get">
-            <label class="form-label fw-semibold text-secondary small">Código de Autenticidade</label>
-            <div class="input-group input-group-lg">
-                <input type="text" asp-for="Codigo" class="form-control" placeholder="Ex: EJL-2026-AB12CD34" autofocus required />
-                <button type="submit" class="btn btn-primary px-4 fw-semibold">
-                    <i class="bi bi-search me-1"></i> Validar
-                </button>
-            </div>
-            <span class="text-muted small mt-1 d-block">O código de autenticidade pode ser localizado no rodapé do certificado emitido.</span>
-        </form>
-    </div>
-
-    <!-- Resultado -->
-    @if (Model.Pesquisou)
+    ViewData["Title"] = ogTitle;
+    if (!isAuth)
     {
-        @if (Model.CertificadoEncontrado != null)
+        Layout = null;
+    }
+
+    Func<object?, Microsoft.AspNetCore.Html.IHtmlContent> renderContent = @<div class="container py-3" style="max-width: 900px;">
+        <div class="text-center mb-4">
+            <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center mb-3" style="width: 68px; height: 68px;">
+                <i class="bi bi-patch-check-fill fs-1"></i>
+            </div>
+            <h2 class="fw-bold text-dark mb-1">Validação Oficial de Certificados</h2>
+            <p class="text-muted small mb-0">Verifique a autenticidade, carga horária e assinatura digital de credenciais emitidas pela <strong>EJ Academy</strong>.</p>
+        </div>
+
+        <!-- Campo de Busca -->
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+            <form method="get">
+                <label class="form-label fw-semibold text-secondary small">Código de Autenticidade</label>
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-qr-code-scan text-primary"></i></span>
+                    <input type="text" name="Codigo" value="@Model.Codigo" class="form-control border-start-0 font-monospace" placeholder="Ex: EJ-2026-AB12CD34" autofocus required />
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                        <i class="bi bi-search me-1"></i> Validar
+                    </button>
+                </div>
+                <span class="text-muted small mt-2 d-block">O código e o QR Code constam no rodapé da frente e do verso do certificado.</span>
+            </form>
+        </div>
+
+        @if (Model.Pesquisou)
         {
-            <div class="card border-success border-2 shadow-sm rounded-4 p-4 bg-white">
-                <div class="d-flex align-items-center gap-3 mb-3 text-success">
-                    <i class="bi bi-check-circle-fill fs-2"></i>
-                    <div>
-                        <h4 class="fw-bold text-success mb-0">Certificado Autêntico e Válido</h4>
-                        <span class="text-muted small">Registrado na base de dados oficial da EJLAcademy</span>
+            @if (certEncontrado != null)
+            {
+                var nomeAluno = certEncontrado.Usuario.NomeCompleto ?? certEncontrado.Usuario.UserName ?? "Aluno";
+                var liAddUrl = $"https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name={Uri.EscapeDataString(certEncontrado.Curso.Titulo)}&organizationName=EJ+Academy&issueYear={certEncontrado.DataEmissao.Year}&issueMonth={certEncontrado.DataEmissao.Month}&certUrl={Uri.EscapeDataString(Model.UrlValidacaoAtual)}&certId={Uri.EscapeDataString(certEncontrado.CodigoAutenticidade)}";
+
+                <!-- Hero Card Executivo de Credencial Verificada -->
+                <div class="card border-0 shadow-lg rounded-4 overflow-hidden mb-4" style="background: linear-gradient(135deg, #060d20 0%, #0b1c3d 55%, #071126 100%); color: #f8fafc; border: 1px solid rgba(229, 184, 75, 0.4) !important;">
+                    <div class="p-4 p-md-5 position-relative">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4 pb-3" style="border-bottom: 1px solid rgba(255,255,255,0.12);">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="badge-hex-wrap is-unlocked mb-0" style="--badge-accent: #d97706; width: 64px; height: 70px;">
+                                    <div class="badge-hex-outer" style="width: 62px; height: 68px;">
+                                        <div class="badge-hex-inner">
+                                            <i class="bi bi-award-fill" style="font-size: 1.7rem;"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span class="badge rounded-pill px-3 py-1 fw-bold mb-1" style="background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45);">
+                                        <i class="bi bi-patch-check-fill me-1"></i> CREDENCIAL AUTÊNTICA &amp; VERIFICADA
+                                    </span>
+                                    <div class="small" style="color: #94a3b8;">Emitida oficialmente pela <strong class="text-white">EJ Academy</strong></div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-bold" onclick="baixarCardPublicoPng()">
+                                    <i class="bi bi-download me-1"></i> Baixar Card PNG
+                                </button>
+                                <a href="@liAddUrl" target="_blank" rel="noopener" class="btn btn-sm rounded-pill px-3 fw-semibold text-white" style="background-color: #0a66c2;">
+                                    <i class="bi bi-linkedin me-1"></i> LinkedIn
+                                </a>
+                                <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3"
+                                        data-url="@Model.UrlValidacaoAtual"
+                                        onclick="navigator.clipboard.writeText(this.dataset.url); this.innerHTML='<i class=\'bi bi-check-lg me-1\'></i> Copiado!';">
+                                    <i class="bi bi-link-45deg me-1"></i> Copiar Link
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="text-uppercase fw-bold small mb-1" style="color: #e5b84b; letter-spacing: 1.8px;">Formação Profissional Concluída</div>
+                            <h2 class="fw-bold text-white mb-2" style="font-size: 1.9rem;">@certEncontrado.Curso.Titulo</h2>
+                            <div style="color: #94a3b8;" class="small">Conferido com mérito e distinção a</div>
+                            <div class="fw-bold mt-1" style="font-family: 'Playfair Display', Georgia, serif; font-size: 1.85rem; color: #fde68a;">@nomeAluno</div>
+                        </div>
+
+                        <div class="row row-cols-2 row-cols-md-4 g-3 mb-4 text-center">
+                            <div class="col">
+                                <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                                    <div class="fw-bold text-white fs-4">@certEncontrado.CargaHorariaHoras h</div>
+                                    <div class="small" style="color: #94a3b8;">Carga Horária</div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                                    <div class="fw-bold text-white fs-4">@Model.ModulosCurso.Count</div>
+                                    <div class="small" style="color: #94a3b8;">Módulos</div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                                    <div class="fw-bold text-white fs-4">@Model.TotalAulasCurso</div>
+                                    <div class="small" style="color: #94a3b8;">Aulas</div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                                    <div class="fw-bold text-info fs-4">@Model.LabsConcluidosCount/@Model.TotalLabsCurso</div>
+                                    <div class="small" style="color: #94a3b8;">Labs Práticos</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 rounded-3 small mb-3" style="background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.1);">
+                            <div class="d-flex justify-content-between flex-wrap gap-2 py-1" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                                <span style="color: #94a3b8;">Código de Autenticidade:</span>
+                                <strong class="font-monospace text-white">@certEncontrado.CodigoAutenticidade</strong>
+                            </div>
+                            <div class="d-flex justify-content-between flex-wrap gap-2 py-1" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                                <span style="color: #94a3b8;">Assinatura Digital (SHA-256):</span>
+                                <strong class="font-monospace text-warning">@Model.AssinaturaDigital</strong>
+                            </div>
+                            <div class="d-flex justify-content-between flex-wrap gap-2 py-1">
+                                <span style="color: #94a3b8;">Data de Emissão:</span>
+                                <strong class="text-white">@certEncontrado.DataEmissao.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</strong>
+                            </div>
+                        </div>
+
+                        @if (Model.ModulosCurso.Any())
+                        {
+                            <button class="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseEmentaPublica">
+                                <i class="bi bi-list-check me-1"></i> Ver Conteúdo Programático Completo (@Model.ModulosCurso.Count módulos)
+                            </button>
+
+                            <div class="collapse mt-3" id="collapseEmentaPublica">
+                                <div class="row row-cols-1 row-cols-md-2 g-2 p-3 rounded-3 small" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                                    @foreach (var mod in Model.ModulosCurso)
+                                    {
+                                        <div class="col">
+                                            <span class="fw-bold text-warning me-1">@mod.Ordem.ToString("D2").</span>
+                                            <span class="text-white">@mod.Titulo</span>
+                                            <span style="color: #94a3b8;">(@mod.Aulas.Count aulas)</span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
                     </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table class="table table-borderless align-middle mb-0">
-                        <tbody>
-                            <tr>
-                                <th class="text-muted ps-0" style="width: 35%;">Aluno(a):</th>
-                                <td class="fw-bold text-dark fs-5">@(Model.CertificadoEncontrado.Usuario.NomeCompleto ?? Model.CertificadoEncontrado.Usuario.UserName)</td>
-                            </tr>
-                            <tr>
-                                <th class="text-muted ps-0">Curso / Trilha:</th>
-                                <td class="fw-bold text-primary">@Model.CertificadoEncontrado.Curso.Titulo</td>
-                            </tr>
-                            <tr>
-                                <th class="text-muted ps-0">Carga Horária:</th>
-                                <td class="fw-semibold text-dark">@Model.CertificadoEncontrado.CargaHorariaHoras Horas</td>
-                            </tr>
-                            <tr>
-                                <th class="text-muted ps-0">Data de Emissão:</th>
-                                <td class="text-dark">@Model.CertificadoEncontrado.DataEmissao.ToString("dd/MM/yyyy 'às' HH:mm:ss")</td>
-                            </tr>
-                            <tr>
-                                <th class="text-muted ps-0">Código Hash:</th>
-                                <td class="font-monospace fw-bold text-dark">@Model.CertificadoEncontrado.CodigoAutenticidade</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <canvas id="publicCertOffscreenCanvas" class="d-none"></canvas>
+                <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+                <script>
+                    async function baixarCardPublicoPng() {
+                        const canvas = document.getElementById('publicCertOffscreenCanvas');
+                        if (!canvas || !window.EjShareStudio) return;
+                        const data = {
+                            cursoTitulo: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(certEncontrado.Curso.Titulo)),
+                            alunoNome: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(nomeAluno)),
+                            cargaHoraria: @certEncontrado.CargaHorariaHoras,
+                            totalModulos: @Model.ModulosCurso.Count,
+                            totalAulas: @Model.TotalAulasCurso,
+                            totalLabs: @Model.TotalLabsCurso,
+                            labsConcluidos: @Model.LabsConcluidosCount,
+                            codigo: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(certEncontrado.CodigoAutenticidade)),
+                            assinatura: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AssinaturaDigital)),
+                            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(certEncontrado.DataEmissao.ToLocalTime().ToString("dd/MM/yyyy"))),
+                            urlValidacao: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.UrlValidacaoAtual))
+                        };
+                        await window.EjShareStudio.renderCertificateCard(canvas, data, 'linkedin');
+                        window.EjShareStudio.downloadCanvasPng(canvas, `Certificado_EJ_Academy_${data.codigo}.png`);
+                    }
+                </script>
+            }
+            else
+            {
+                <div class="alert alert-danger border-0 shadow-sm rounded-4 p-4 text-center">
+                    <i class="bi bi-x-circle-fill fs-1 text-danger mb-2 d-block"></i>
+                    <h5 class="fw-bold text-danger">Certificado Não Encontrado</h5>
+                    <p class="text-muted small mb-0">
+                        O código <strong class="font-monospace">@Model.Codigo</strong> não corresponde a nenhum certificado registrado na EJ Academy. Verifique a digitação e tente novamente.
+                    </p>
                 </div>
-            </div>
+            }
         }
-        else
+    </div>;
+}
+
+@if (!isAuth)
+{
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>@ogTitle</title>
+        <meta name="description" content="@ogDesc" />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="EJ Academy" />
+        <meta property="og:title" content="@ogTitle" />
+        <meta property="og:description" content="@ogDesc" />
+        @if (!string.IsNullOrEmpty(Model.UrlValidacaoAtual))
         {
-            <div class="alert alert-danger border-0 shadow-sm rounded-4 p-4 text-center">
-                <i class="bi bi-x-circle-fill fs-1 text-danger mb-2 d-block"></i>
-                <h5 class="fw-bold text-danger">Certificado Não Encontrado</h5>
-                <p class="text-muted small mb-0">
-                    O código <strong>@Model.Codigo</strong> não corresponde a nenhum certificado emitido em nosso sistema. Verifique a digitação e tente novamente.
-                </p>
-            </div>
+            <meta property="og:url" content="@Model.UrlValidacaoAtual" />
         }
-    }
-</div>
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="@ogTitle" />
+        <meta name="twitter:description" content="@ogDesc" />
+
+        <script>
+            (function () {
+                const savedTheme = localStorage.getItem('ejacademy-theme');
+                const theme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-bs-theme', theme);
+                document.documentElement.setAttribute('data-theme', theme);
+            })();
+        </script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+        <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    </head>
+    <body>
+        <header class="border-bottom bg-white py-3 px-4 mb-4">
+            <div class="container d-flex justify-content-between align-items-center" style="max-width: 920px;">
+                <a href="/Certificados/Validar" class="brand text-decoration-none">
+                    <i class="bi bi-mortarboard-fill"></i>
+                    <span>EJ Academy</span>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill ms-1" style="font-size: 0.7rem;">Verificação Pública</span>
+                </a>
+                <button type="button" class="btn-theme-toggle" onclick="toggleTheme()" title="Alternar Tema">
+                    <i class="bi bi-sun-fill theme-icon-sun"></i>
+                    <i class="bi bi-moon-stars-fill theme-icon-moon"></i>
+                    <span class="theme-label-text d-none d-sm-inline">Modo Escuro</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="pb-5">
+            @renderContent(null)
+        </main>
+
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="~/js/theme.js" asp-append-version="true"></script>
+        <script src="~/js/share-card.js" asp-append-version="true"></script>
+    </body>
+    </html>
+}
+else
+{
+    @renderContent(null)
+}

@@ -2,6 +2,11 @@
 @model AvaAcademico.Pages.Perfil.IndexModel
 @{
     ViewData["Title"] = "Meu Perfil Acadêmico";
+    var nomeAvatar = (Model.Usuario.NomeCompleto ?? Model.Usuario.UserName ?? "EJ").Trim();
+    var partesNome = nomeAvatar.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var iniciaisPerfil = partesNome.Length >= 2
+        ? $"{char.ToUpperInvariant(partesNome[0][0])}{char.ToUpperInvariant(partesNome[^1][0])}"
+        : nomeAvatar.Substring(0, Math.Min(2, nomeAvatar.Length)).ToUpperInvariant();
 }
 
 <!-- Cabeçalho do Perfil -->
@@ -12,11 +17,11 @@
             <div class="rounded-circle overflow-hidden border border-3 border-primary shadow d-flex align-items-center justify-content-center bg-light" style="width: 108px; height: 108px;">
                 @if (!string.IsNullOrEmpty(Model.Usuario.FotoUrl))
                 {
-                    <img src="@Model.Usuario.FotoUrl" alt="Foto de Perfil" class="w-100 h-100 object-fit-cover" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=@(Uri.EscapeDataString(Model.Usuario.NomeCompleto ?? Model.Usuario.UserName ?? "Aluno"))&background=004ba0&color=fff&size=200';" />
+                    <img src="@Model.Usuario.FotoUrl" alt="Foto de Perfil" class="w-100 h-100 object-fit-cover" />
                 }
                 else
                 {
-                    <img src="https://ui-avatars.com/api/?name=@(Uri.EscapeDataString(Model.Usuario.NomeCompleto ?? Model.Usuario.UserName ?? "Aluno"))&background=004ba0&color=fff&size=200" alt="Avatar" class="w-100 h-100 object-fit-cover" />
+                    <div class="avatar-initials w-100 h-100" style="font-size: 2.1rem;">@iniciaisPerfil</div>
                 }
             </div>
 
@@ -66,27 +71,25 @@
             }
         </div>
 
-        <!-- Status da Assinatura / Plano -->
+        <!-- Status de Acesso Privado -->
         <div class="text-center text-md-end p-3 bg-light rounded-3 border" style="min-width: 220px;">
-            <div class="text-muted small mb-1 fw-semibold">Status da Assinatura</div>
+            <div class="text-muted small mb-1 fw-semibold">Status de Acesso</div>
             @if (Model.AssinaturaAtiva != null)
             {
                 <div class="badge bg-success bg-opacity-10 text-success fs-6 px-3 py-2 rounded-pill fw-bold mb-1">
                     <i class="bi bi-patch-check-fill me-1"></i> @Model.AssinaturaAtiva.Plano.Nome
                 </div>
                 <div class="text-muted" style="font-size: 0.75rem;">
-                    Válida até @(Model.AssinaturaAtiva.DataFim?.ToString("dd/MM/yyyy") ?? "Acesso Vitalício")
+                    Válido até @(Model.AssinaturaAtiva.DataFim?.ToString("dd/MM/yyyy") ?? "Acesso Vitalício")
                 </div>
             }
             else
             {
-                <div class="badge bg-warning bg-opacity-10 text-warning text-dark fs-6 px-3 py-2 rounded-pill fw-bold mb-2">
-                    <i class="bi bi-exclamation-triangle-fill me-1 text-warning"></i> Sem Plano Ativo
+                <div class="badge bg-success bg-opacity-10 text-success fs-6 px-3 py-2 rounded-pill fw-bold mb-1">
+                    <i class="bi bi-shield-lock-fill me-1"></i> Acesso Privado
                 </div>
-                <div>
-                    <a href="/Planos" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
-                        <i class="bi bi-stars me-1"></i> Assinar Plano
-                    </a>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                    EJ Academy • Acesso Vitalício
                 </div>
             }
         </div>
@@ -187,7 +190,7 @@
             <div class="card border-0 shadow-sm rounded-4 p-5 bg-white text-center">
                 <i class="bi bi-mortarboard text-muted" style="font-size: 3.5rem;"></i>
                 <h5 class="fw-bold mt-3 text-dark">Você ainda não está matriculado em nenhum curso</h5>
-                <p class="text-muted small mb-4">Explore o catálogo de cursos da EJLAcademy e inicie sua jornada agora mesmo.</p>
+                <p class="text-muted small mb-4">Explore o catálogo de cursos da EJ Academy e inicie sua jornada agora mesmo.</p>
                 <div>
                     <a href="/" class="btn btn-primary px-4 py-2 rounded-pill fw-semibold">
                         <i class="bi bi-compass me-1"></i> Explorar Catálogo de Cursos
@@ -297,11 +300,24 @@
                                 </div>
                             </div>
 
-                            <div class="d-flex gap-2">
-                                <a href="/Certificados/Emitir?cursoId=@cert.CursoId" target="_blank" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold flex-grow-1">
-                                    <i class="bi bi-file-earmark-pdf-fill me-1"></i> Visualizar / Imprimir PDF
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="/Certificados/Emitir?cursoId=@cert.CursoId" target="_blank" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1">
+                                    <i class="bi bi-file-earmark-pdf-fill me-1"></i> PDF / Card Social
                                 </a>
-                                <a href="/Certificados/Validar?codigo=@cert.CodigoAutenticidade" target="_blank" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Link de Validação Pública">
+                                @{
+                                    var urlValCert = $"{HttpContext.Request.Scheme}://{HttpContext.Request.Host}/Certificados/Validar?codigo={Uri.EscapeDataString(cert.CodigoAutenticidade)}";
+                                    var liUrl = $"https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name={Uri.EscapeDataString(cert.Curso.Titulo)}&organizationName=EJ+Academy&issueYear={cert.DataEmissao.Year}&issueMonth={cert.DataEmissao.Month}&certUrl={Uri.EscapeDataString(urlValCert)}&certId={Uri.EscapeDataString(cert.CodigoAutenticidade)}";
+                                }
+                                <a href="@liUrl" target="_blank" rel="noopener" class="btn btn-sm rounded-pill px-3 fw-semibold text-white" style="background-color: #0a66c2;" title="Adicionar à seção Licenças e Certificados do LinkedIn">
+                                    <i class="bi bi-linkedin me-1"></i> LinkedIn
+                                </a>
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3"
+                                        data-copy-url="@urlValCert"
+                                        onclick="navigator.clipboard.writeText(this.dataset.copyUrl).then(() => window.showEjToast && showEjToast('Link público de validação copiado!', 'success'));"
+                                        title="Copiar Link Público de Validação">
+                                    <i class="bi bi-link-45deg"></i>
+                                </button>
+                                <a href="/Certificados/Validar?codigo=@cert.CodigoAutenticidade" target="_blank" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Abrir Página Pública de Validação">
                                     <i class="bi bi-shield-check"></i>
                                 </a>
                             </div>
@@ -355,7 +371,7 @@
     <div class="tab-pane fade" id="conteudo-seguranca" role="tabpanel">
         <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4" style="max-width: 600px;">
             <h5 class="fw-bold text-dark mb-3">Preferências de Aparência & Tema</h5>
-            <p class="text-muted small mb-3">Escolha como prefere visualizar o ambiente da EJLAcademy no seu dispositivo:</p>
+            <p class="text-muted small mb-3">Escolha como prefere visualizar o ambiente da EJ Academy no seu dispositivo:</p>
             
             <div class="d-flex flex-column gap-2 mb-3">
                 <div class="form-check p-3 bg-light rounded-3 border d-flex align-items-center gap-3">
@@ -415,65 +431,92 @@
         <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
             <div class="row align-items-center g-4">
                 <div class="col-md-auto text-center">
-                    <div class="position-relative d-inline-block">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center shadow" 
-                             style="width: 100px; height: 100px; background: linear-gradient(135deg, #f59e0b, #b45309); color: white;">
-                            <i class="bi bi-shield-fill-check" style="font-size: 3rem;"></i>
+                    <div class="badge-hex-wrap is-unlocked mb-0" style="--badge-accent: #f59e0b; width: 108px; height: 118px;">
+                        <div class="badge-hex-outer" style="width: 104px; height: 114px;">
+                            <div class="badge-hex-inner">
+                                <i class="bi bi-shield-fill-check" style="font-size: 3rem;"></i>
+                            </div>
                         </div>
-                        <span class="position-absolute bottom-0 end-0 badge rounded-pill bg-dark border border-2 border-white px-2 py-1 fw-bold">
-                            Nível @Model.PerfilGamificacao.Nivel
+                        <span class="position-absolute bottom-0 end-0 badge rounded-pill bg-dark border border-2 border-white px-2 py-1 fw-bold" style="z-index: 3;">
+                            Nv. @Model.PerfilGamificacao.Nivel
                         </span>
                     </div>
                 </div>
 
                 <div class="col-md">
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                        <h4 class="fw-bold text-dark mb-0">@Model.PerfilGamificacao.TituloNivel</h4>
-                        <span class="badge bg-warning text-dark rounded-pill px-3 py-1 fw-bold">
-                            Nível @Model.PerfilGamificacao.Nivel / 10
-                        </span>
-                        <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1 fw-bold">
-                            <i class="bi bi-stars text-warning me-1"></i> @Model.PerfilGamificacao.PontosXp XP Total
-                        </span>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h4 class="fw-bold text-dark mb-0">@Model.PerfilGamificacao.TituloNivel</h4>
+                            <span class="badge bg-warning text-dark rounded-pill px-3 py-1 fw-bold">
+                                Nível @Model.PerfilGamificacao.Nivel / 10
+                            </span>
+                            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1 fw-bold">
+                                <i class="bi bi-stars text-warning me-1"></i> @Model.PerfilGamificacao.PontosXp XP Total
+                            </span>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm" onclick="abrirEstudioProgresso()">
+                            <i class="bi bi-share-fill me-1"></i> Card de Evolução (LinkedIn / Insta)
+                        </button>
                     </div>
 
                     <p class="text-muted small mb-3">
                         @if (Model.PerfilGamificacao.Nivel >= 10)
                         {
-                            <span>Você alcançou o topo da hierarquia ofensiva: <strong>Master Cyber Guardian</strong>! Parabéns pela maestria!</span>
+                            <span>Você alcançou o topo da hierarquia: <strong>Master Cyber Guardian</strong>!</span>
                         }
                         else
                         {
-                            <span>Faltam <strong>@(Math.Max(0, Model.PerfilGamificacao.XpProximoNivel - Model.PerfilGamificacao.PontosXp)) XP</strong> para a próxima patente. Continue concluindo aulas, módulos e capturando flags!</span>
+                            <span>Faltam <strong>@(Math.Max(0, Model.PerfilGamificacao.XpProximoNivel - Model.PerfilGamificacao.PontosXp)) XP</strong> para a próxima patente. Conclua aulas, módulos e laboratórios VPN para desbloquear emblemas!</span>
                         }
                     </p>
 
                     <!-- Barra de Progresso do Nível -->
                     <div class="d-flex justify-content-between text-muted small mb-1 fw-semibold">
                         <span>Nível @Model.PerfilGamificacao.Nivel (@Model.PerfilGamificacao.XpMinimoNivelAtual XP)</span>
-                        <span>@Model.PerfilGamificacao.PercentualProgressoNivel% para o Nível @(Math.Min(10, Model.PerfilGamificacao.Nivel + 1))</span>
+                        <span>@Model.PerfilGamificacao.PercentualProgressoNivel%</span>
                         <span>Nível @(Math.Min(10, Model.PerfilGamificacao.Nivel + 1)) (@Model.PerfilGamificacao.XpProximoNivel XP)</span>
                     </div>
-                    <div class="progress rounded-pill mb-3" style="height: 12px; background-color: #e5e7eb;">
-                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning" role="progressbar" 
-                             style="width: @Model.PerfilGamificacao.PercentualProgressoNivel%;" 
-                             aria-valuenow="@Model.PerfilGamificacao.PercentualProgressoNivel" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress rounded-pill mb-3" style="height: 10px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning" role="progressbar"
+                             style="width: @Model.PerfilGamificacao.PercentualProgressoNivel%;">
+                        </div>
+                    </div>
+
+                    <!-- Resumo de Progresso por Categoria -->
+                    <div class="row row-cols-1 row-cols-sm-3 g-2 mb-3">
+                        <div class="col">
+                            <div class="p-2 px-3 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold text-secondary"><i class="bi bi-journal-check text-primary me-1"></i> Módulos</span>
+                                <span class="fw-bold text-dark small">@Model.PerfilGamificacao.ModulosConquistados / @Model.PerfilGamificacao.ModulosTotais</span>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-2 px-3 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold text-secondary"><i class="bi bi-cpu-fill text-info me-1"></i> Labs VPN</span>
+                                <span class="fw-bold text-dark small">@Model.PerfilGamificacao.LabsConquistados / @Model.PerfilGamificacao.LabsTotais</span>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-2 px-3 bg-light rounded-3 border d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold text-secondary"><i class="bi bi-trophy-fill text-warning me-1"></i> Marcos</span>
+                                <span class="fw-bold text-dark small">@Model.PerfilGamificacao.MarcosConquistados / @Model.PerfilGamificacao.MarcosTotais</span>
+                            </div>
                         </div>
                     </div>
 
                     <!-- Regras Rápidas de XP -->
                     <div class="d-flex flex-wrap gap-2">
-                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-2 small">
-                            <i class="bi bi-play-circle-fill text-success me-1"></i> +15 XP por Aula
+                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 small">
+                            <i class="bi bi-play-circle-fill text-success me-1"></i> +15 XP / Aula
                         </span>
-                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-2 small">
-                            <i class="bi bi-award-fill text-warning me-1"></i> +100 XP + Badge por Módulo
+                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 small">
+                            <i class="bi bi-award-fill text-primary me-1"></i> +100 XP + Emblema / Módulo
                         </span>
-                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-2 small">
-                            <i class="bi bi-cpu-fill text-danger me-1"></i> +150 a 250 XP por Laboratório Docker
+                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 small">
+                            <i class="bi bi-cpu-fill text-info me-1"></i> +XP + Emblema / Lab VPN
                         </span>
-                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-2 small">
-                            <i class="bi bi-trophy-fill text-info me-1"></i> +1.000 XP na Conclusão da Formação
+                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 small">
+                            <i class="bi bi-gem text-warning me-1"></i> Até +1.000 XP em Marcos
                         </span>
                     </div>
                 </div>
@@ -482,70 +525,118 @@
 
         <!-- Galeria de Badges & Emblemas -->
         <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3 mb-3">
                 <div>
                     <h5 class="fw-bold text-dark mb-1">
-                        <i class="bi bi-trophy-fill text-warning me-2"></i>Galeria de Emblemas & Conquistas
+                        <i class="bi bi-trophy-fill text-warning me-2"></i>Galeria de Emblemas &amp; Conquistas
                     </h5>
                     <p class="text-muted small mb-0">
-                        Você conquistou <strong>@Model.PerfilGamificacao.TotalConquistasDesbloqueadas</strong> de <strong>@Model.PerfilGamificacao.TotalConquistasDisponiveis</strong> badges disponíveis.
+                        <strong>@Model.PerfilGamificacao.TotalConquistasDesbloqueadas</strong> de <strong>@Model.PerfilGamificacao.TotalConquistasDisponiveis</strong> emblemas conquistados.
                     </p>
                 </div>
 
-                <!-- Filtros Rápidos -->
-                <div class="btn-group btn-group-sm rounded-pill border p-1 bg-light" role="group" id="badgeFilters">
-                    <button type="button" class="btn btn-sm btn-white rounded-pill active fw-semibold" onclick="filtrarBadges('todos', this)">Todos (@Model.PerfilGamificacao.Conquistas.Count)</button>
-                    <button type="button" class="btn btn-sm btn-light rounded-pill fw-semibold text-success" onclick="filtrarBadges('desbloqueado', this)">Conquistados (@Model.PerfilGamificacao.TotalConquistasDesbloqueadas)</button>
-                    <button type="button" class="btn btn-sm btn-light rounded-pill fw-semibold text-muted" onclick="filtrarBadges('bloqueado', this)">A Conquistar (@(Model.PerfilGamificacao.TotalConquistasDisponiveis - Model.PerfilGamificacao.TotalConquistasDesbloqueadas))</button>
+                <!-- Busca rápida de emblemas -->
+                <div class="input-group input-group-sm" style="max-width: 280px;">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="buscaBadgesInput" class="form-control border-start-0" placeholder="Buscar emblema ou módulo..." oninput="aplicarFiltrosBadges()" />
                 </div>
             </div>
 
-            <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3" id="badgeGrid">
+            <!-- Filtros por Categoria e Status -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
+                <div class="d-flex flex-wrap gap-1" id="badgeCatFilters">
+                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold" onclick="definirCatBadge('todos', this)">
+                        Todos (@Model.PerfilGamificacao.Conquistas.Count)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="definirCatBadge('Modulo', this)">
+                        <i class="bi bi-journal-bookmark me-1"></i> Módulos (@Model.PerfilGamificacao.ModulosTotais)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="definirCatBadge('Laboratorio', this)">
+                        <i class="bi bi-cpu me-1"></i> Laboratórios VPN (@Model.PerfilGamificacao.LabsTotais)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="definirCatBadge('Marco', this)">
+                        <i class="bi bi-gem me-1"></i> Marcos &amp; Formação (@Model.PerfilGamificacao.MarcosTotais)
+                    </button>
+                </div>
+
+                <div class="btn-group btn-group-sm rounded-pill border p-1 bg-light" role="group" id="badgeStatusFilters">
+                    <button type="button" class="btn btn-sm btn-white rounded-pill active fw-semibold" onclick="definirStatusBadge('todos', this)">Todos</button>
+                    <button type="button" class="btn btn-sm btn-light rounded-pill fw-semibold text-success" onclick="definirStatusBadge('desbloqueado', this)">Conquistados</button>
+                    <button type="button" class="btn btn-sm btn-light rounded-pill fw-semibold text-muted" onclick="definirStatusBadge('bloqueado', this)">A Conquistar</button>
+                </div>
+            </div>
+
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3" id="badgeGrid">
                 @foreach (var badge in Model.PerfilGamificacao.Conquistas)
                 {
                     string statusBadge = badge.Desbloqueada ? "desbloqueado" : "bloqueado";
-                    <div class="col badge-item" data-status="@statusBadge">
-                        <div class="card h-100 border rounded-4 p-3 text-center transition-all @(badge.Desbloqueada ? "shadow-sm border-warning-subtle" : "border-dashed opacity-75 bg-light")" 
-                             style="transition: transform 0.2s ease, box-shadow 0.2s ease;">
-                            
-                            <!-- Ícone do Badge -->
-                            <div class="mx-auto mb-3 position-relative" style="width: 76px; height: 76px;">
-                                @if (badge.Desbloqueada)
-                                {
-                                    <div class="w-100 h-100 rounded-circle d-flex align-items-center justify-content-center shadow-sm"
-                                         style="background: linear-gradient(135deg, @badge.CorDestaque, #1e293b); color: white;">
+                    string catGrupo = (badge.Categoria == "Curso" || badge.Categoria == "Marco") ? "Marco" : badge.Categoria;
+                    string tierClass = badge.Raridade switch
+                    {
+                        "Lendário" => "badge-tier-lendario",
+                        "Épico" => "badge-tier-epico",
+                        "Raro" => "badge-tier-raro",
+                        _ => "badge-tier-modulo"
+                    };
+                    string catLabel = badge.Categoria switch
+                    {
+                        "Laboratorio" => "Lab VPN",
+                        "Modulo" => "Módulo",
+                        "Curso" => "Formação",
+                        _ => "Marco"
+                    };
+
+                    <div class="col badge-item"
+                         data-status="@statusBadge"
+                         data-cat="@catGrupo"
+                         data-search="@($"{badge.Titulo} {badge.Descricao} {catLabel}".ToLowerInvariant())">
+                        <div class="badge-emblem-card h-100 p-3 text-center d-flex flex-column @(badge.Desbloqueada ? "is-unlocked" : "is-locked")"
+                             style="--badge-accent: @badge.CorDestaque;">
+
+                            <!-- Emblema Hexagonal Metálico -->
+                            <div class="badge-hex-wrap @(badge.Desbloqueada ? "is-unlocked" : "is-locked")">
+                                <div class="badge-hex-outer">
+                                    <div class="badge-hex-inner">
                                         <i class="bi @badge.Icone" style="font-size: 2rem;"></i>
                                     </div>
-                                    <span class="position-absolute bottom-0 end-0 badge rounded-circle bg-success p-1" title="Conquistado">
-                                        <i class="bi bi-check text-white" style="font-size: 0.85rem;"></i>
+                                </div>
+                                @if (badge.Desbloqueada)
+                                {
+                                    <span class="badge-hex-pip bg-success text-white" title="Conquistado">
+                                        <i class="bi bi-check-lg"></i>
                                     </span>
                                 }
                                 else
                                 {
-                                    <div class="w-100 h-100 rounded-circle d-flex align-items-center justify-content-center bg-secondary bg-opacity-10 text-muted border">
-                                        <i class="bi bi-lock-fill" style="font-size: 1.8rem;"></i>
-                                    </div>
+                                    <span class="badge-hex-pip bg-secondary text-white" title="Bloqueado">
+                                        <i class="bi bi-lock-fill" style="font-size: 0.65rem;"></i>
+                                    </span>
                                 }
                             </div>
 
-                            <!-- Título e Categoria -->
-                            <div class="mb-2">
-                                <span class="badge @(badge.Desbloqueada ? "bg-primary bg-opacity-10 text-primary" : "bg-secondary bg-opacity-10 text-secondary") rounded-pill px-2 py-1 mb-1" style="font-size: 0.65rem;">
-                                    @badge.Categoria
+                            <!-- Categoria & Raridade -->
+                            <div class="d-flex justify-content-center gap-1 mb-2 flex-wrap">
+                                <span class="badge @tierClass rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.66rem;">
+                                    @catLabel
                                 </span>
-                                <h6 class="fw-bold @(badge.Desbloqueada ? "text-dark" : "text-muted") mb-1" style="font-size: 0.9rem; line-height: 1.3;">
-                                    @badge.Titulo
-                                </h6>
+                                @if (badge.Raridade == "Lendário" || badge.Raridade == "Épico")
+                                {
+                                    <span class="badge @tierClass rounded-pill px-2 py-1 fw-bold" style="font-size: 0.66rem;">
+                                        @badge.Raridade
+                                    </span>
+                                }
                             </div>
 
-                            <!-- Descrição -->
-                            <p class="text-secondary small mb-3 flex-grow-1" style="font-size: 0.78rem; line-height: 1.4;">
+                            <h6 class="fw-bold @(badge.Desbloqueada ? "text-dark" : "text-muted") mb-1" style="font-size: 0.88rem; line-height: 1.3;">
+                                @badge.Titulo
+                            </h6>
+
+                            <p class="text-secondary small mb-3 flex-grow-1" style="font-size: 0.76rem; line-height: 1.4;">
                                 @badge.Descricao
                             </p>
 
-                            <!-- Rodapé com Recompensa e Status -->
-                            <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                                <span class="badge bg-warning bg-opacity-10 text-dark fw-bold rounded-pill" style="font-size: 0.75rem;">
+                            <div class="pt-2 border-top d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-warning bg-opacity-10 text-dark fw-bold rounded-pill" style="font-size: 0.72rem;">
                                     <i class="bi bi-stars text-warning me-1"></i>+@badge.XpRecompensa XP
                                 </span>
 
@@ -558,13 +649,34 @@
                                 else
                                 {
                                     <span class="text-muted small" style="font-size: 0.7rem;">
-                                        <i class="bi bi-lock me-1"></i>Bloqueado
+                                        <i class="bi bi-lock me-1"></i>A conquistar
                                     </span>
                                 }
                             </div>
+
+                            <button type="button"
+                                    class="btn btn-sm @(badge.Desbloqueada ? "btn-primary" : "btn-outline-secondary") rounded-pill w-100 fw-semibold py-1"
+                                    style="font-size: 0.74rem;"
+                                    data-titulo="@badge.Titulo"
+                                    data-descricao="@badge.Descricao"
+                                    data-icone="@badge.Icone"
+                                    data-cor="@badge.CorDestaque"
+                                    data-categoria="@badge.Categoria"
+                                    data-raridade="@badge.Raridade"
+                                    data-xp="@badge.XpRecompensa"
+                                    data-data="@(badge.DesbloqueadoEm?.ToLocalTime().ToString("dd/MM/yyyy") ?? DateTime.Now.ToString("dd/MM/yyyy"))"
+                                    onclick="abrirEstudioBadge(this)">
+                                <i class="bi @(badge.Desbloqueada ? "bi-share-fill" : "bi-eye") me-1"></i>
+                                @(badge.Desbloqueada ? "Compartilhar Card" : "Preview Card Social")
+                            </button>
                         </div>
                     </div>
                 }
+            </div>
+
+            <div id="nenhumBadgeEncontrado" class="text-center text-muted py-4 d-none">
+                <i class="bi bi-award fs-2 d-block mb-1"></i>
+                Nenhum emblema corresponde aos filtros selecionados.
             </div>
         </div>
     </div>
@@ -572,28 +684,199 @@
 </div>
 
 <script>
-    function filtrarBadges(tipo, btn) {
-        // Atualiza estilo dos botões
-        const container = document.getElementById('badgeFilters');
-        if (container) {
-            const btns = container.querySelectorAll('button');
-            btns.forEach(b => {
-                b.classList.remove('active', 'btn-white');
-                b.classList.add('btn-light');
-            });
+    let badgeCatAtual = 'todos';
+    let badgeStatusAtual = 'todos';
+
+    function definirCatBadge(cat, btn) {
+        badgeCatAtual = cat;
+        document.querySelectorAll('#badgeCatFilters button').forEach(b => {
+            b.className = 'btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold';
+        });
+        if (btn) btn.className = 'btn btn-sm btn-primary rounded-pill px-3 fw-semibold';
+        aplicarFiltrosBadges();
+    }
+
+    function definirStatusBadge(status, btn) {
+        badgeStatusAtual = status;
+        document.querySelectorAll('#badgeStatusFilters button').forEach(b => {
+            b.classList.remove('active', 'btn-white');
+            b.classList.add('btn-light');
+        });
+        if (btn) {
             btn.classList.add('active', 'btn-white');
             btn.classList.remove('btn-light');
         }
+        aplicarFiltrosBadges();
+    }
 
-        // Filtra os itens na grid
-        const items = document.querySelectorAll('.badge-item');
-        items.forEach(item => {
-            const status = item.getAttribute('data-status');
-            if (tipo === 'todos' || status === tipo) {
-                item.style.display = '';
-            } else {
-                item.style.display = 'none';
-            }
+    function aplicarFiltrosBadges() {
+        const termo = (document.getElementById('buscaBadgesInput')?.value || '').trim().toLowerCase();
+        let visiveis = 0;
+
+        document.querySelectorAll('.badge-item').forEach(item => {
+            const matchCat = badgeCatAtual === 'todos' || item.dataset.cat === badgeCatAtual;
+            const matchStatus = badgeStatusAtual === 'todos' || item.dataset.status === badgeStatusAtual;
+            const matchBusca = termo.length === 0 || (item.dataset.search || '').includes(termo);
+            const show = matchCat && matchStatus && matchBusca;
+            item.style.display = show ? '' : 'none';
+            if (show) visiveis++;
+        });
+
+        const emptyEl = document.getElementById('nenhumBadgeEncontrado');
+        if (emptyEl) emptyEl.classList.toggle('d-none', visiveis > 0);
+    }
+
+    // ==========================================
+    // ESTÚDIO DE COMPARTILHAMENTO SOCIAL (PNG HD)
+    // ==========================================
+    const perfilAlunoNome = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Usuario.NomeCompleto ?? Model.Usuario.UserName ?? "Aluno"));
+    const perfilPatente = @Html.Raw(System.Text.Json.JsonSerializer.Serialize($"Nível {Model.PerfilGamificacao.Nivel} • {Model.PerfilGamificacao.TituloNivel}"));
+    const perfilProgressData = {
+        alunoNome: perfilAlunoNome,
+        nivel: @Model.PerfilGamificacao.Nivel,
+        patente: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PerfilGamificacao.TituloNivel)),
+        xp: @Model.PerfilGamificacao.PontosXp,
+        aulas: @Model.TotalAulasConcluidas,
+        labs: @Model.PerfilGamificacao.LabsConquistados,
+        labsTotal: @Model.PerfilGamificacao.LabsTotais,
+        badges: @Model.PerfilGamificacao.TotalConquistasDesbloqueadas,
+        badgesTotal: @Model.PerfilGamificacao.TotalConquistasDisponiveis
+    };
+
+    let shareCurrentKind = 'badge';
+    let shareCurrentData = null;
+    let shareCurrentFormat = 'linkedin';
+
+    function abrirEstudioBadge(btn) {
+        shareCurrentKind = 'badge';
+        shareCurrentData = {
+            titulo: btn.dataset.titulo,
+            descricao: btn.dataset.descricao,
+            icone: btn.dataset.icone,
+            cor: btn.dataset.cor,
+            categoria: btn.dataset.categoria,
+            raridade: btn.dataset.raridade,
+            xp: btn.dataset.xp,
+            data: btn.dataset.data,
+            alunoNome: perfilAlunoNome,
+            patente: perfilPatente
+        };
+        abrirModalShareStudio('Card Social do Emblema');
+    }
+
+    function abrirEstudioProgresso() {
+        shareCurrentKind = 'progress';
+        shareCurrentData = perfilProgressData;
+        abrirModalShareStudio('Card Social de Evolução');
+    }
+
+    function abrirModalShareStudio(tituloModal) {
+        const titleEl = document.getElementById('shareStudioTitle');
+        if (titleEl) titleEl.textContent = tituloModal;
+        const captionEl = document.getElementById('shareCaptionBox');
+        if (captionEl && window.EjShareStudio) {
+            captionEl.value = window.EjShareStudio.buildSocialCaption(shareCurrentKind, shareCurrentData);
+        }
+        const modal = new bootstrap.Modal(document.getElementById('modalShareStudio'));
+        modal.show();
+        setTimeout(() => renderizarShareStudio(), 120);
+    }
+
+    function trocarFormatoShare(fmt, btn) {
+        shareCurrentFormat = fmt;
+        document.querySelectorAll('.share-fmt-btn').forEach(b => {
+            b.className = 'btn btn-sm btn-outline-secondary rounded-pill px-3 share-fmt-btn';
+        });
+        if (btn) btn.className = 'btn btn-sm btn-primary rounded-pill px-3 share-fmt-btn';
+        renderizarShareStudio();
+    }
+
+    async function renderizarShareStudio() {
+        const canvas = document.getElementById('sharePreviewCanvas');
+        if (!canvas || !window.EjShareStudio || !shareCurrentData) return;
+        if (shareCurrentKind === 'progress') {
+            await window.EjShareStudio.renderProgressCard(canvas, shareCurrentData, shareCurrentFormat);
+        } else {
+            await window.EjShareStudio.renderBadgeCard(canvas, shareCurrentData, shareCurrentFormat);
+        }
+    }
+
+    function baixarPngShare() {
+        const canvas = document.getElementById('sharePreviewCanvas');
+        if (!canvas || !window.EjShareStudio) return;
+        const slug = (shareCurrentData?.titulo || 'evolucao').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+        const fname = `EJ_Academy_${slug}_${shareCurrentFormat}.png`;
+        window.EjShareStudio.downloadCanvasPng(canvas, fname);
+        if (window.showEjToast) window.showEjToast('Card PNG em alta resolução baixado!', 'success');
+    }
+
+    function copiarLegendaShare() {
+        const box = document.getElementById('shareCaptionBox');
+        if (!box) return;
+        navigator.clipboard.writeText(box.value).then(() => {
+            if (window.showEjToast) window.showEjToast('Legenda pronta copiada para colar no LinkedIn/Instagram!', 'success');
         });
     }
 </script>
+
+<!-- Modal Estúdio de Compartilhamento Social (Cards HD PNG) -->
+<div class="modal fade" id="modalShareStudio" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-stars text-warning fs-5"></i>
+                    <h5 class="modal-title fw-bold mb-0" id="shareStudioTitle">Estúdio de Compartilhamento Social</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-4 align-items-start">
+                    <div class="col-lg-8">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 share-fmt-btn" onclick="trocarFormatoShare('linkedin', this)">
+                                    <i class="bi bi-linkedin me-1"></i> LinkedIn / X (1200×630)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 share-fmt-btn" onclick="trocarFormatoShare('instagram', this)">
+                                    <i class="bi bi-instagram me-1"></i> Instagram (1080×1350)
+                                </button>
+                            </div>
+                            <span class="text-muted small"><i class="bi bi-image me-1"></i>PNG Alta Definição</span>
+                        </div>
+
+                        <div class="p-3 rounded-4 border text-center" style="background: #020617;">
+                            <canvas id="sharePreviewCanvas" style="max-width: 100%; max-height: 460px; height: auto; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4 d-flex flex-column gap-3">
+                        <div>
+                            <label class="form-label fw-bold small text-dark mb-1">
+                                <i class="bi bi-chat-quote-fill text-primary me-1"></i> Texto Pronto para Publicação
+                            </label>
+                            <textarea id="shareCaptionBox" class="form-control small" rows="9" style="font-size: 0.84rem; line-height: 1.5;"></textarea>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary rounded-pill py-2 fw-bold shadow-sm" onclick="baixarPngShare()">
+                                <i class="bi bi-download me-1"></i> Baixar Imagem PNG (HD)
+                            </button>
+                            <button type="button" class="btn btn-outline-primary rounded-pill py-2 fw-semibold" onclick="copiarLegendaShare()">
+                                <i class="bi bi-clipboard-check me-1"></i> Copiar Texto da Publicação
+                            </button>
+                            <a href="https://www.linkedin.com/feed/?shareActive=true" target="_blank" rel="noopener" class="btn rounded-pill py-2 fw-semibold text-white" style="background-color: #0a66c2;">
+                                <i class="bi bi-linkedin me-1"></i> Abrir LinkedIn para Postar
+                            </a>
+                        </div>
+
+                        <div class="small text-muted bg-light p-2 px-3 rounded-3 border">
+                            <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+                            <strong>Dica de impacto:</strong> Baixe o PNG, clique em <em>Abrir LinkedIn</em>, anexe a imagem e cole o texto pronto!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

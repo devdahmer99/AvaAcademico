@@ -49,6 +49,8 @@ public class AssistirModel : PageModel
     public Curso CursoAtual { get; set; } = null!;
     public Aula? ProximaAula { get; set; }
     public Aula? AulaAnterior { get; set; }
+    public string AlunoNomeCompleto { get; set; } = string.Empty;
+    public string AlunoPatente { get; set; } = string.Empty;
 
     public List<int> AulasConcluidasIds { get; set; } = new();
 
@@ -83,6 +85,10 @@ public class AssistirModel : PageModel
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
 
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
+
         AulaAtual = await _context.Aulas
             .Include(a => a.Modulo)
             .FirstOrDefaultAsync(a => a.Id == id) ?? null!;
@@ -95,6 +101,17 @@ public class AssistirModel : PageModel
             .FirstOrDefaultAsync(c => c.Id == AulaAtual.Modulo.CursoId) ?? null!;
 
         if (CursoAtual == null) return NotFound();
+
+        if (!User.IsInRole("Administrador"))
+        {
+            var matriculado = await _context.Matriculas
+                .AnyAsync(m => m.UsuarioId == user.Id && m.CursoId == CursoAtual.Id && m.Status == "Ativa");
+            if (!matriculado)
+            {
+                TempData["MensagemErro"] = "Você precisa estar matriculado neste curso para acessar as aulas.";
+                return RedirectToPage("/Cursos/Detalhes", new { id = CursoAtual.Id });
+            }
+        }
 
         // Determina aula anterior e próxima do curso
         var todasAulasOrdenadas = CursoAtual.Modulos
@@ -135,34 +152,7 @@ public class AssistirModel : PageModel
             .OrderByDescending(d => d.CriadoEm)
             .ToListAsync();
 
-        // 3. Carrega Laboratório associado à Aula ou ao Módulo
-        LaboratorioDisponivel = await _context.Laboratorios
-            .FirstOrDefaultAsync(l => l.Ativo && (l.AulaId == id || (l.ModuloId == AulaAtual.ModuloId && l.AulaId == null)));
-
-        if (LaboratorioDisponivel != null)
-        {
-            DockerDisponivel = await _dockerService.IsDockerDisponivelAsync();
-
-            LabResolvidoPorMim = await _context.InstanciasLaboratorios
-                .AnyAsync(i => i.LaboratorioId == LaboratorioDisponivel.Id && i.UsuarioId == user.Id && i.Resolvido);
-
-            InstanciaAtiva = await _context.InstanciasLaboratorios
-                .FirstOrDefaultAsync(i => i.LaboratorioId == LaboratorioDisponivel.Id && i.UsuarioId == user.Id && i.Status == "Executando" && i.ExpiraEm > DateTime.UtcNow);
-
-            // Confirma se o container continua rodando no Docker
-            if (InstanciaAtiva != null && DockerDisponivel)
-            {
-                bool aindaExecutando = await _dockerService.IsContainerExecutandoAsync(InstanciaAtiva.ContainerId);
-                if (!aindaExecutando)
-                {
-                    InstanciaAtiva.Status = "Finalizado";
-                    await _context.SaveChangesAsync();
-                    InstanciaAtiva = null;
-                }
-            }
-        }
-
-        // 4. Carrega anotação pessoal do aluno para esta aula
+        // 3. Carrega anotação pessoal do aluno para esta aula
         MinhaAnotacao = await _context.AnotacoesAulas
             .FirstOrDefaultAsync(a => a.AulaId == id && a.UsuarioId == user.Id);
         ConteudoAnotacao = MinhaAnotacao?.Conteudo ?? string.Empty;
@@ -174,6 +164,10 @@ public class AssistirModel : PageModel
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
+
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
 
         var lab = await _context.Laboratorios.FindAsync(labId);
         if (lab == null || !lab.Ativo)
@@ -200,6 +194,10 @@ public class AssistirModel : PageModel
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
 
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
+
         var instancia = await _context.InstanciasLaboratorios.FindAsync(instanciaId);
         if (instancia != null && instancia.UsuarioId == user.Id)
         {
@@ -214,6 +212,10 @@ public class AssistirModel : PageModel
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
+
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
 
         var instancia = await _context.InstanciasLaboratorios
             .Include(i => i.Laboratorio)
@@ -234,6 +236,12 @@ public class AssistirModel : PageModel
         var flagEsperada = instancia.Laboratorio.Flag?.Trim() ?? "";
         var flagInformada = FlagSubmissao.Trim();
 
+        if (instancia.Resolvido || await _context.InstanciasLaboratorios.AnyAsync(i => i.LaboratorioId == instancia.LaboratorioId && i.UsuarioId == user.Id && i.Resolvido))
+        {
+            TempData["MensagemSucesso"] = "Você já concluiu este laboratório anteriormente.";
+            return RedirectToPage(new { id = id });
+        }
+
         if (!string.IsNullOrEmpty(flagEsperada) && string.Equals(flagInformada, flagEsperada, StringComparison.OrdinalIgnoreCase))
         {
             instancia.Resolvido = true;
@@ -241,25 +249,27 @@ public class AssistirModel : PageModel
             instancia.FlagSubmetida = flagInformada;
             await _context.SaveChangesAsync();
 
-            // Gamificação: Credita XP do laboratório e desbloqueia badge
-            var resultadoLab = await _gamificacaoService.CreditarXpAsync(user.Id, instancia.Laboratorio.Pontos, $"Laboratório: {instancia.Laboratorio.Titulo}");
-            var resultadoBadge = await _gamificacaoService.DesbloquearConquistaAsync(user.Id, "PRIMEIRO_LAB_CONCLUIDO");
+            // Gamificação: Credita XP do laboratório, desbloqueia badge individual do lab e marcos de labs
+            var resultadoLab = await _gamificacaoService.ProcessarConclusaoLaboratorioAsync(user.Id, instancia.LaboratorioId);
 
-            if (resultadoBadge.ConquistaDesbloqueada != null)
+            if (resultadoLab.ConquistaDesbloqueada != null)
             {
-                TempData["ModuloConcluidoNome"] = "Desafio Hands-on Concluído!";
-                TempData["BadgeTitulo"] = resultadoBadge.ConquistaDesbloqueada.Titulo;
-                TempData["BadgeDescricao"] = resultadoBadge.ConquistaDesbloqueada.Descricao;
-                TempData["BadgeIcone"] = resultadoBadge.ConquistaDesbloqueada.Icone;
-                TempData["BadgeCor"] = resultadoBadge.ConquistaDesbloqueada.CorDestaque;
-                TempData["BadgeXp"] = resultadoBadge.ConquistaDesbloqueada.XpRecompensa;
+                TempData["ModuloConcluidoNome"] = instancia.Laboratorio.Titulo;
+                TempData["ConquistaTipo"] = "Laboratório VPN Concluído!";
+                TempData["BadgeTitulo"] = resultadoLab.ConquistaDesbloqueada.Titulo;
+                TempData["BadgeDescricao"] = resultadoLab.ConquistaDesbloqueada.Descricao;
+                TempData["BadgeIcone"] = resultadoLab.ConquistaDesbloqueada.Icone;
+                TempData["BadgeCor"] = resultadoLab.ConquistaDesbloqueada.CorDestaque;
+                TempData["BadgeXp"] = resultadoLab.XpGanho;
                 TempData["XpTotal"] = resultadoLab.XpTotal;
                 TempData["Nivel"] = resultadoLab.Nivel;
                 TempData["TituloNivel"] = resultadoLab.TituloNivel;
-                TempData["SubiuDeNivel"] = resultadoLab.SubiuDeNivel || resultadoBadge.SubiuDeNivel;
+                TempData["SubiuDeNivel"] = resultadoLab.SubiuDeNivel;
             }
 
-            TempData["MensagemSucesso"] = $"🏆 EXCELENTE TRABALHO! Flag validada com sucesso! Você conquistou +{instancia.Laboratorio.Pontos} XP no laboratório!";
+            var extrasCount = Math.Max(0, resultadoLab.ConquistasDesbloqueadas.Count - 1);
+            var extrasMsg = extrasCount > 0 ? $" (+{extrasCount} marco extra desbloqueado!)" : "";
+            TempData["MensagemSucesso"] = $"Flag validada com sucesso! +{resultadoLab.XpGanho} XP e novo emblema de laboratório desbloqueado{extrasMsg}";
         }
         else
         {
@@ -274,12 +284,25 @@ public class AssistirModel : PageModel
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
 
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
+
         var instancia = await _context.InstanciasLaboratorios.FindAsync(instanciaId);
         if (instancia != null && instancia.UsuarioId == user.Id && instancia.Status == "Executando")
         {
-            instancia.ExpiraEm = instancia.ExpiraEm.AddMinutes(30);
-            await _context.SaveChangesAsync();
-            TempData["MensagemSucesso"] = "Tempo do laboratório estendido em +30 minutos!";
+            var limiteMaximo = instancia.IniciadoEm.AddHours(3);
+            if (instancia.ExpiraEm >= limiteMaximo)
+            {
+                TempData["MensagemErro"] = "Limite máximo de extensão (3 horas) atingido para esta instância.";
+            }
+            else
+            {
+                var novaExpiracao = instancia.ExpiraEm.AddMinutes(30);
+                instancia.ExpiraEm = novaExpiracao > limiteMaximo ? limiteMaximo : novaExpiracao;
+                await _context.SaveChangesAsync();
+                TempData["MensagemSucesso"] = "Tempo do laboratório estendido em +30 minutos!";
+            }
         }
 
         return RedirectToPage(new { id = id });
@@ -289,6 +312,10 @@ public class AssistirModel : PageModel
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
+
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
 
         var jaExiste = await _context.ProgressosAulas
             .AnyAsync(p => p.UsuarioId == user.Id && p.AulaId == id);
@@ -376,6 +403,10 @@ public class AssistirModel : PageModel
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
 
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
+
         if (string.IsNullOrWhiteSpace(NovaDuvida.Pergunta))
         {
             TempData["MensagemErro"] = "Digite sua dúvida antes de enviar.";
@@ -403,6 +434,10 @@ public class AssistirModel : PageModel
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("/Conta/Login");
 
+        AlunoNomeCompleto = user.NomeCompleto ?? user.UserName ?? "Aluno";
+        var nivelAtual = AvaAcademico.Services.GamificacaoService.CalcularNivel(user.PontosXp);
+        AlunoPatente = $"Nível {nivelAtual.Nivel} • {nivelAtual.Titulo}";
+
         if (string.IsNullOrWhiteSpace(NovaRespostaDuvida.Resposta) || NovaRespostaDuvida.DuvidaId <= 0)
         {
             TempData["MensagemErro"] = "Digite uma resposta antes de enviar.";
@@ -427,47 +462,50 @@ public class AssistirModel : PageModel
         return RedirectToPage(new { id = id });
     }
 
-    // Stream do vídeo com suporte a Range Requests (Seek sem travar)
-    public IActionResult OnGetStream(string arquivo)
+    // Stream seguro do vídeo (por ID da aula, validando matrícula e contenção em wwwroot/videos)
+    public async Task<IActionResult> OnGetStreamAsync(int id)
     {
-        if (string.IsNullOrEmpty(arquivo)) return NotFound();
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Unauthorized();
 
-        string caminho;
-
-        // Caso 1: path absoluto salvo no banco (ex: C:\Users\...\video.mp4)
-        if (System.IO.Path.IsPathRooted(arquivo))
+        var aula = await _context.Aulas
+            .Include(a => a.Modulo)
+            .FirstOrDefaultAsync(a => a.Id == id);
+        if (aula == null || aula.Modulo == null || string.IsNullOrWhiteSpace(aula.NomeArquivoVideo))
         {
-            if (!System.IO.File.Exists(arquivo))
-            {
-                // Tenta fallback: apenas o nome do arquivo na pasta wwwroot/videos
-                var nomeArquivo = System.IO.Path.GetFileName(arquivo);
-                caminho = Path.Combine(_env.WebRootPath, "videos", nomeArquivo);
-                if (!System.IO.File.Exists(caminho))
-                {
-                    return NotFound();
-                }
-            }
-            else
-            {
-                caminho = arquivo;
-            }
-        }
-        else
-        {
-            // Caso 2: apenas o nome do arquivo → serve de wwwroot/videos
-            caminho = Path.Combine(_env.WebRootPath, "videos", arquivo);
-            if (!System.IO.File.Exists(caminho)) return NotFound();
+            return NotFound();
         }
 
-        // Detecta MIME type pela extensão
-        var ext = Path.GetExtension(caminho).ToLowerInvariant();
+        if (!User.IsInRole("Administrador"))
+        {
+            var matriculado = await _context.Matriculas
+                .AnyAsync(m => m.UsuarioId == user.Id && m.CursoId == aula.Modulo.CursoId && m.Status == "Ativa");
+            if (!matriculado) return Forbid();
+        }
+
+        var nomeSeguro = Path.GetFileName(aula.NomeArquivoVideo);
+        var ext = Path.GetExtension(nomeSeguro).ToLowerInvariant();
+        var extensoesPermitidas = new[] { ".mp4", ".webm", ".ogg", ".mov" };
+        if (string.IsNullOrWhiteSpace(nomeSeguro) || !extensoesPermitidas.Contains(ext))
+        {
+            return NotFound();
+        }
+
+        var baseVideosDir = Path.GetFullPath(Path.Combine(_env.WebRootPath, "videos"));
+        var caminho = Path.GetFullPath(Path.Combine(baseVideosDir, nomeSeguro));
+        if (!caminho.StartsWith(baseVideosDir + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            || !System.IO.File.Exists(caminho))
+        {
+            return NotFound();
+        }
+
         var mimeType = ext switch
         {
             ".mp4"  => "video/mp4",
             ".webm" => "video/webm",
             ".ogg"  => "video/ogg",
             ".mov"  => "video/quicktime",
-            _       => "video/mp4"
+            _       => "application/octet-stream"
         };
 
         return new PhysicalFileResult(caminho, mimeType)

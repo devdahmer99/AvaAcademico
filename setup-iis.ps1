@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script de Configuração e Publicação Automática no IIS - EJLAcademy AVA
+# Script de Configuração e Publicação Automática no IIS - EJ Academy AVA
 # Executar como Administrador no PowerShell
 # ==============================================================================
 
@@ -12,7 +12,7 @@ if (-not $isAdmin) {
 }
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " Configurando EJLAcademy AVA no IIS (Hospedagem 24/7) " -ForegroundColor Cyan
+Write-Host " Configurando EJ Academy AVA no IIS (Hospedagem 24/7) " -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 
 # 2. Configurações de Diretório e IIS
@@ -105,7 +105,7 @@ $poolConfig = "/[path='/'].applicationPool:" + $AppPoolName
 & $appcmd recycle apppool "$AppPoolName" 2>$null
 
 Write-Host "`n============================================================" -ForegroundColor Green
-Write-Host " 🎉 EJLAcademy AVA configurado e atualizado com sucesso! " -ForegroundColor Green
+Write-Host " 🎉 EJ Academy AVA configurado e atualizado com sucesso! " -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
 Write-Host "Site publicado em:  $PublishDir" -ForegroundColor White
 Write-Host "Endereço de Acesso: http://localhost:$Port" -ForegroundColor Cyan

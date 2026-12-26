@@ -13,19 +13,32 @@ public static class SeedData
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-        // 1. Garante que todas as migrações pendentes sejam aplicadas automaticamente
-        await context.Database.MigrateAsync();
+        // 1. Garante que todas as migrações pendentes sejam aplicadas com retry para aguardar boot do SQL Server
+        for (int attempt = 1; attempt <= 15; attempt++)
+        {
+            try
+            {
+                await context.Database.MigrateAsync();
+                break;
+            }
+            catch when (attempt < 15)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+            }
+        }
 
         // 2. Perfis de Acesso (Roles)
         await EnsureRoleAsync(roleManager, "Administrador");
         await EnsureRoleAsync(roleManager, "Aluno");
 
-        // 3. Usuário Administrador (para gestão de cursos, módulos, etc.)
-        var adminEmail = "admin@ava.local";
-        var adminPassword = "Admin@12345!";
+        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+
+        // 3. Usuário Administrador (credenciais exclusivamente via variáveis de ambiente)
+        var adminEmail = config["Seed:AdminEmail"] ?? "admin@ejsistemaseautomacao.com.br";
+        var adminPassword = config["Seed:AdminPassword"];
 
         var adminUser = await userManager.FindByEmailAsync(adminEmail) ?? await userManager.FindByNameAsync("admin");
-        if (adminUser == null)
+        if (adminUser == null && !string.IsNullOrWhiteSpace(adminPassword))
         {
             adminUser = new ApplicationUser
             {
@@ -42,61 +55,55 @@ public static class SeedData
                 await userManager.AddToRoleAsync(adminUser, "Administrador");
             }
         }
-        else
+        else if (adminUser != null && !await userManager.IsInRoleAsync(adminUser, "Administrador"))
         {
-            if (!await userManager.IsInRoleAsync(adminUser, "Administrador"))
-            {
-                await userManager.AddToRoleAsync(adminUser, "Administrador");
-            }
+            await userManager.AddToRoleAsync(adminUser, "Administrador");
         }
 
-        // 4. Usuário Aluno: Eduardo Dahmer Correa
-        var alunoEmail = "eduardodahmer99@gmail.com";
-        var alunoPassword = "12345678";
-
-        var alunoUser = await userManager.FindByEmailAsync(alunoEmail) ?? await userManager.FindByNameAsync(alunoEmail);
-        if (alunoUser == null)
+        // 4. Usuário Aluno opcional (somente se informado via variáveis de ambiente)
+        var alunoEmail = config["Seed:AlunoEmail"];
+        var alunoPassword = config["Seed:AlunoPassword"];
+        if (!string.IsNullOrWhiteSpace(alunoEmail) && !string.IsNullOrWhiteSpace(alunoPassword))
         {
-            alunoUser = new ApplicationUser
+            var alunoUser = await userManager.FindByEmailAsync(alunoEmail) ?? await userManager.FindByNameAsync(alunoEmail);
+            if (alunoUser == null)
             {
-                UserName = alunoEmail,
-                Email = alunoEmail,
-                EmailConfirmed = true,
-                NomeCompleto = "Eduardo Dahmer Correa",
-                CriadoEm = DateTime.UtcNow
-            };
+                alunoUser = new ApplicationUser
+                {
+                    UserName = alunoEmail,
+                    Email = alunoEmail,
+                    EmailConfirmed = true,
+                    NomeCompleto = "Eduardo Dahmer Correa",
+                    CriadoEm = DateTime.UtcNow
+                };
 
-            var result = await userManager.CreateAsync(alunoUser, alunoPassword);
-            if (result.Succeeded)
-            {
-                await userManager.AddToRoleAsync(alunoUser, "Aluno");
+                var result = await userManager.CreateAsync(alunoUser, alunoPassword);
+                if (result.Succeeded)
+                {
+                    await userManager.AddToRoleAsync(alunoUser, "Aluno");
+                }
             }
-        }
-        else
-        {
-            alunoUser.NomeCompleto = "Eduardo Dahmer Correa";
-            await userManager.UpdateAsync(alunoUser);
-
-            if (!await userManager.IsInRoleAsync(alunoUser, "Aluno"))
+            else if (!await userManager.IsInRoleAsync(alunoUser, "Aluno"))
             {
                 await userManager.AddToRoleAsync(alunoUser, "Aluno");
             }
         }
 
-        // 5. Inicialização automática de Badges e Conquistas de Módulos
+        // 5. Inicialização de Laboratórios (caso o banco ainda não possua labs)
+        await InicializarLaboratoriosOfensivosAsync(context);
+
+        // 6. Sincronização automática de Badges de Módulos, Laboratórios Individuais e Marcos
         var gamificacaoService = scope.ServiceProvider.GetRequiredService<AvaAcademico.Services.IGamificacaoService>();
         var cursos = await context.Cursos.Select(c => c.Id).ToListAsync();
         foreach (var cId in cursos)
         {
-            await gamificacaoService.GerarConquistasPadraoModulosAsync(cId);
+            await gamificacaoService.SincronizarConquistasCursoAsync(cId);
         }
-
-        // 6. Inicialização de Laboratórios Ofensivos com Cenários Reais e Desafiadores
-        await InicializarLaboratoriosOfensivosAsync(context);
     }
 
     private static async Task InicializarLaboratoriosOfensivosAsync(AvaContext context)
     {
+        if (await context.Laboratorios.AnyAsync()) return;
         var modulos = await context.Modulos.ToListAsync();
         if (modulos.Count == 0) return;
 

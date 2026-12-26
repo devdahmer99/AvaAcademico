@@ -1,49 +1,93 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Catálogo de Cursos & Trilhas";
+    ViewData["Title"] = "Meus Cursos";
 }
 
-<!-- Banner de Boas-Vindas e Status do Aluno -->
-<div class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
-        <div>
-            <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-pill fw-semibold mb-2">Ambiente Virtual de Aprendizagem</span>
-            <h2 class="fw-bold text-dark mb-1" style="font-size: 1.6rem;">Trilhas de Aprendizado & Cursos</h2>
-            <p class="text-muted mb-0 small">
-                Explore as formações profissionais da EJLAcademy, assista às aulas, tire dúvidas no fórum e emita seus certificados.
-            </p>
-        </div>
+<!-- Banner Principal: Continuar de onde parei -->
+@if (Model.AulaContinuar != null && Model.CursoContinuar != null)
+{
+    <div class="card continue-banner shadow-sm rounded-4 p-4 mb-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4 position-relative" style="z-index: 1;">
+            <div class="flex-grow-1">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="badge rounded-pill px-3 py-1 fw-semibold" style="background: rgba(255,255,255,0.18); color: #fff;">
+                        <i class="bi bi-play-circle-fill me-1"></i> Continuar de onde parei
+                    </span>
+                    <span class="small" style="color: rgba(255,255,255,0.82);" id="continueCursoNome">
+                        @Model.CursoContinuar.Titulo
+                    </span>
+                </div>
 
-        <div>
-            @if (Model.AssinaturaAtiva != null)
-            {
-                <div class="d-flex align-items-center gap-2 px-3 py-2 bg-success bg-opacity-10 text-success rounded-pill border border-success border-opacity-25 shadow-xs">
-                    <i class="bi bi-patch-check-fill fs-5"></i>
-                    <div>
-                        <div class="fw-bold" style="font-size: 0.85rem;">@Model.AssinaturaAtiva.Plano.Nome</div>
-                        <div class="text-muted" style="font-size: 0.7rem;">Acesso Total Ilimitado</div>
+                <h2 class="fw-bold mb-1" style="font-size: 1.45rem;" id="continueAulaTitulo">
+                    @Model.AulaContinuar.Titulo
+                </h2>
+                <p class="mb-3 small" style="color: rgba(255,255,255,0.85);" id="continueModuloInfo">
+                    Módulo @Model.AulaContinuar.Modulo?.Ordem: @Model.AulaContinuar.Modulo?.Titulo
+                    @if (Model.AulaContinuar.DuracaoMinutos > 0)
+                    {
+                        <span> &bull; @Model.AulaContinuar.DuracaoMinutos min</span>
+                    }
+                </p>
+
+                <div style="max-width: 440px;">
+                    <div class="d-flex justify-content-between small mb-1" style="color: rgba(255,255,255,0.9);">
+                        <span>Progresso na trilha</span>
+                        <span class="fw-bold">@Model.AulasConcluidasCursoContinuar / @Model.TotalAulasCursoContinuar aulas (@Model.ProgressoCursoContinuar%)</span>
+                    </div>
+                    <div class="progress" style="height: 7px; background: rgba(255,255,255,0.2);">
+                        <div class="progress-bar bg-warning" role="progressbar" style="width: @Model.ProgressoCursoContinuar%"></div>
                     </div>
                 </div>
-            }
-            else
-            {
-                <a href="/Planos" class="btn btn-primary px-4 py-2 rounded-pill fw-bold shadow-sm">
-                    <i class="bi bi-stars me-1 text-warning"></i> Conhecer Planos de Acesso
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="/Aulas/Assistir?id=@Model.AulaContinuar.Id" id="continueBtnLink" class="btn btn-light text-primary px-4 py-2 rounded-pill fw-bold shadow-sm">
+                    <i class="bi bi-play-fill me-1"></i> Retomar Aula
                 </a>
-            }
+                <a href="/Cursos/Detalhes?id=@Model.CursoContinuar.Id" class="btn btn-outline-light px-3 py-2 rounded-pill fw-semibold">
+                    <i class="bi bi-list-ul me-1"></i> Ver Módulos
+                </a>
+            </div>
         </div>
     </div>
-</div>
+}
+else
+{
+    <div class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div>
+                <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-pill fw-semibold mb-2">Ambiente Virtual de Aprendizagem</span>
+                <h2 class="fw-bold text-dark mb-1" style="font-size: 1.55rem;">Trilhas de Aprendizado &amp; Cursos</h2>
+                <p class="text-muted mb-0 small">
+                    Explore suas formações na EJ Academy, pratique nos laboratórios VPN e emita certificados verificáveis.
+                </p>
+            </div>
+            <div class="d-flex align-items-center gap-2 px-3 py-2 bg-success bg-opacity-10 text-success rounded-pill border border-success border-opacity-25">
+                <i class="bi bi-shield-lock-fill fs-5"></i>
+                <div>
+                    <div class="fw-bold" style="font-size: 0.85rem;">Acesso Privado</div>
+                    <div class="text-muted" style="font-size: 0.7rem;">EJ Academy • Uso Exclusivo</div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
-<!-- Catálogo de Cursos -->
-<div class="d-flex justify-content-between align-items-center mb-3">
+<!-- Cabeçalho da Seção de Cursos + Atalhos Rápidos -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="fw-bold text-dark mb-0" style="font-size: 1.15rem;">
-        <i class="bi bi-mortarboard text-primary me-2"></i>Cursos Disponíveis (@Model.Cursos.Count)
+        <i class="bi bi-mortarboard text-primary me-2"></i>Trilhas Disponíveis (@Model.Cursos.Count)
     </h5>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <a href="/Biblioteca" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-            <i class="bi bi-book-half me-1"></i> Biblioteca Digital
+            <i class="bi bi-book-half me-1"></i> Biblioteca PDF
+        </a>
+        <a href="/Perfil/Anotacoes" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="bi bi-journal-code me-1"></i> Minhas Anotações
+        </a>
+        <a href="/Perfil" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="bi bi-award me-1"></i> Conquistas &amp; Certificados
         </a>
     </div>
 </div>
@@ -52,16 +96,26 @@
     @foreach (var curso in Model.Cursos)
     {
         var totalAulas = curso.Modulos.SelectMany(m => m.Aulas).Count();
-        var isMatriculado = Model.CursosMatriculadosIds.Contains(curso.Id);
+        var concluidas = Model.AulasConcluidasPorCurso.GetValueOrDefault(curso.Id, 0);
+        var percentual = totalAulas > 0 ? (int)Math.Round((double)concluidas / totalAulas * 100) : 0;
+        var totalLabs = Model.LabsPorCurso.GetValueOrDefault(curso.Id, 0);
+        var proximaAulaId = Model.ProximaAulaPorCurso.GetValueOrDefault(curso.Id, 0);
+        var isMatriculado = Model.CursosMatriculadosIds.Contains(curso.Id) || User.IsInRole("Administrador");
 
         <div class="col">
-            <div class="card h-100 border-0 rounded-4 bg-white p-4 shadow-sm d-flex flex-column justify-content-between">
+            <div class="card course-card h-100 rounded-4 bg-white p-4 shadow-sm d-flex flex-column justify-content-between">
                 <div>
-                    <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
                         <span class="badge bg-light text-primary border rounded-pill px-3 py-1 small fw-semibold">
                             @(curso.Categoria ?? "Tecnologia")
                         </span>
-                        @if (isMatriculado)
+                        @if (percentual >= 100 && totalAulas > 0)
+                        {
+                            <span class="badge bg-success text-white rounded-pill px-3 py-1 small">
+                                <i class="bi bi-trophy-fill me-1"></i> Concluído
+                            </span>
+                        }
+                        else if (isMatriculado)
                         {
                             <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 small">
                                 <i class="bi bi-check-circle-fill me-1"></i> Matriculado
@@ -70,26 +124,78 @@
                     </div>
 
                     <h5 class="card-title fw-bold text-dark mb-2" style="font-size: 1.15rem;">@curso.Titulo</h5>
-                    <p class="card-text text-secondary small mb-4" style="line-height: 1.5;">@curso.Descricao</p>
+                    <p class="card-text text-secondary small mb-3 line-clamp-3" style="line-height: 1.55;">@curso.Descricao</p>
                 </div>
 
-                <div class="pt-3 border-top">
-                    <div class="d-flex justify-content-between align-items-center text-muted small mb-3">
-                        <span><i class="bi bi-folder2-open me-1"></i> @curso.Modulos.Count módulos</span>
-                        <span><i class="bi bi-play-circle me-1"></i> @totalAulas aulas</span>
-                        <span><i class="bi bi-clock me-1"></i> @curso.CargaHorariaHoras h</span>
-                    </div>
+                <div>
+                    @if (isMatriculado && totalAulas > 0)
+                    {
+                        <div class="mb-3 p-2 bg-light rounded-3 border">
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span class="text-muted fw-medium">@concluidas / @totalAulas aulas</span>
+                                <span class="fw-bold text-primary">@percentual%</span>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: @percentual%"></div>
+                            </div>
+                        </div>
+                    }
 
-                    <div class="d-flex gap-2">
-                        <a href="/Cursos/Detalhes?id=@curso.Id" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1">
-                            <i class="bi bi-play-fill me-1"></i> Acessar Trilha
-                        </a>
-                        <a href="/Cursos/Forum?cursoId=@curso.Id" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Fórum de Dúvidas">
-                            <i class="bi bi-chat-left-dots-fill"></i>
-                        </a>
+                    <div class="pt-3 border-top">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 text-muted small mb-3">
+                            <span><i class="bi bi-folder2-open me-1"></i> @curso.Modulos.Count mód.</span>
+                            <span><i class="bi bi-play-circle me-1"></i> @totalAulas aulas</span>
+                            <span><i class="bi bi-clock me-1"></i> @(curso.CargaHorariaHoras)h</span>
+                            @if (totalLabs > 0)
+                            {
+                                <span class="text-primary fw-medium"><i class="bi bi-cpu me-1"></i> @totalLabs labs</span>
+                            }
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            @if (isMatriculado && proximaAulaId > 0)
+                            {
+                                <a href="/Aulas/Assistir?id=@proximaAulaId" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1">
+                                    <i class="bi bi-play-fill me-1"></i> @(concluidas > 0 ? "Continuar" : "Iniciar")
+                                </a>
+                                <a href="/Cursos/Detalhes?id=@curso.Id" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold" title="Ver todos os módulos">
+                                    Módulos
+                                </a>
+                            }
+                            else
+                            {
+                                <a href="/Cursos/Detalhes?id=@curso.Id" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1">
+                                    <i class="bi bi-play-fill me-1"></i> Acessar Trilha
+                                </a>
+                            }
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     }
-</div>
+</div>
+
+<script>
+    // Se houver uma aula recentemente pausada no navegador, oferece retomada exata no minuto salvo
+    document.addEventListener('DOMContentLoaded', function () {
+        try {
+            const raw = localStorage.getItem('ejacademy_last_lesson');
+            if (!raw) return;
+            const last = JSON.parse(raw);
+            if (!last || !last.aulaId || !last.aulaTitulo) return;
+
+            const titleEl = document.getElementById('continueAulaTitulo');
+            const modEl = document.getElementById('continueModuloInfo');
+            const linkEl = document.getElementById('continueBtnLink');
+            if (titleEl && modEl && linkEl) {
+                titleEl.textContent = last.aulaTitulo;
+                const mins = last.currentTime > 15
+                    ? ` • Retomar em ${Math.floor(last.currentTime / 60)}:${String(Math.floor(last.currentTime % 60)).padStart(2, '0')}`
+                    : '';
+                modEl.textContent = `Módulo ${last.moduloOrdem || ''}: ${last.moduloTitulo || ''}${mins}`;
+                linkEl.href = `/Aulas/Assistir?id=${last.aulaId}`;
+            }
+        } catch (e) { }
+    });
+</script>

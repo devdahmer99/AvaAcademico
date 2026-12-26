@@ -9,22 +9,32 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Entrar - EJLAcademy</title>
+    <title>Entrar — EJ Academy</title>
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('ejacademy-theme');
+            const theme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-bs-theme', theme);
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <style>
         body, html {
-            height: 100%;
+            min-height: 100vh;
+            margin: 0;
             font-family: 'Inter', sans-serif;
-            background-color: #fff;
+            background-color: var(--app-surface);
+            color: var(--app-text-primary);
         }
 
         .split-screen {
             display: flex;
-            height: 100vh;
-            width: 100vw;
-            overflow: hidden;
+            min-height: 100vh;
+            width: 100%;
         }
 
         .form-side {
@@ -32,79 +42,131 @@
             display: flex;
             flex-direction: column;
             justify-content: center;
-            padding: 4rem;
-            background: #fff;
+            padding: 3rem 2.5rem;
+            background: var(--app-surface);
+            position: relative;
             z-index: 2;
         }
 
-        .brand-title {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: #111;
-            letter-spacing: -0.5px;
-            margin-bottom: 2.5rem;
+        .login-theme-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
         }
 
-            .brand-title span {
-                color: #0d6efd;
-            }
+        .brand-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: var(--app-text-primary);
+            letter-spacing: -0.6px;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-title span {
+            color: var(--app-primary);
+        }
 
         .visual-side {
-            flex: 1.2;
-            background: linear-gradient(135deg, #0d6efd 0%, #004ba0 100%);
+            flex: 1.15;
+            background: linear-gradient(135deg, #0b2c68 0%, #004ba0 48%, #1d4ed8 100%);
             position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 3.5rem;
             overflow: hidden;
+            color: #ffffff;
         }
-            /* Efeito de formas arredondadas abstratas no painel azul igual à referência */
-            .visual-side::before {
-                content: '';
-                position: absolute;
-                width: 800px;
-                height: 800px;
-                background: rgba(255, 255, 255, 0.05);
-                border-radius: 50%;
-                bottom: -300px;
-                right: -200px;
-            }
 
-        .form-control {
-            background-color: #f8f9fa;
-            border: 1px solid #e5e7eb;
-            padding: 0.75rem 1rem;
+        .visual-side::before {
+            content: '';
+            position: absolute;
+            width: 680px;
+            height: 680px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 70%);
+            border-radius: 50%;
+            bottom: -240px;
+            right: -180px;
+            pointer-events: none;
+        }
+
+        .visual-side::after {
+            content: '';
+            position: absolute;
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.35) 0%, rgba(59, 130, 246, 0) 70%);
+            border-radius: 50%;
+            top: -140px;
+            left: -100px;
+            pointer-events: none;
+        }
+
+        .visual-card {
+            position: relative;
+            z-index: 2;
+            max-width: 460px;
+            width: 100%;
+        }
+
+        .visual-feature {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(8px);
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .visual-feature-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .login-input-group .form-control {
+            padding: 0.72rem 0.95rem;
             font-size: 0.95rem;
-            border-radius: 8px;
         }
-
-            .form-control:focus {
-                background-color: #fff;
-                border-color: #0d6efd;
-                box-shadow: 0 0 0 4px rgba(13, 110, 253, 0.1);
-            }
 
         .btn-login {
-            background-color: #93c5fd;
+            background: linear-gradient(135deg, #004ba0, #1d4ed8);
             border: none;
-            color: #1e3a8a;
+            color: #ffffff;
             font-weight: 600;
-            padding: 0.75rem;
-            border-radius: 8px;
-            transition: background 0.2s;
+            padding: 0.8rem;
+            border-radius: 10px;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
 
-            .btn-login:hover {
-                background-color: #60a5fa;
-                color: #fff;
-            }
-        @@media (max-width: 992px) {
+        .btn-login:hover {
+            color: #ffffff;
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(0, 75, 160, 0.35);
+        }
+
+        [data-bs-theme="dark"] .btn-login {
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+        }
+
+        @@media (max-width: 991.98px) {
             .visual-side {
                 display: none;
             }
-
             .form-side {
-                padding: 2rem;
+                padding: 2rem 1.5rem;
             }
         }
     </style>
@@ -114,69 +176,117 @@
     <div class="split-screen">
         <!-- Lado Esquerdo: Formulário -->
         <div class="form-side">
-            <div style="max-width: 400px; width: 100%; margin: 0 auto;">
+            <button type="button" class="btn-theme-toggle login-theme-btn" onclick="toggleTheme()" title="Alternar Tema">
+                <i class="bi bi-sun-fill theme-icon-sun"></i>
+                <i class="bi bi-moon-stars-fill theme-icon-moon"></i>
+                <span class="theme-label-text d-none d-sm-inline">Modo Escuro</span>
+            </button>
 
+            <div style="max-width: 410px; width: 100%; margin: 0 auto;">
                 <div class="brand-title">
-                    EJL<span>Academy</span>
+                    <i class="bi bi-mortarboard-fill text-primary"></i>
+                    <div>EJ <span>Academy</span></div>
                 </div>
 
-                <h3 class="fw-bold text-dark mb-2" style="font-size: 1.5rem;">Olá, boas-vindas!</h3>
-                <p class="text-muted mb-4" style="font-size: 0.9rem;">
-                    Acesso ao Ambiente Virtual de Aprendizagem.
+                <h3 class="fw-bold text-dark mb-2" style="font-size: 1.55rem;">Bem-vindo de volta</h3>
+                <p class="text-muted mb-4" style="font-size: 0.92rem;">
+                    Acesso restrito — Ambiente Virtual de Aprendizagem privado.
                 </p>
 
-                <form method="post">
-                    <a class="btn btn-outline-primary w-100 mb-3 shadow-sm" href="/Conta/ExternalLogin?provider=Google&amp;returnUrl=/">
-                        <i class="bi bi-google me-2"></i>Entrar com Google
-                    </a>
+                @if (TempData["LogoutMsg"] != null)
+                {
+                    <div class="alert alert-success border-0 rounded-3 small py-2 px-3 mb-3">
+                        <i class="bi bi-check-circle-fill me-1"></i> @TempData["LogoutMsg"]
+                    </div>
+                }
 
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+                <form method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger border-0 rounded-3 small py-2 px-3 mb-3"></div>
 
                     <div class="mb-3">
-                        <label asp-for="Usuario" class="form-label text-secondary fw-semibold" style="font-size: 0.85rem;">Login / E-mail</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light border-end-0 text-muted" style="border-radius: 8px 0 0 8px;"><i class="bi bi-envelope"></i></span>
-                            <input asp-for="Usuario" type="text" class="form-control border-start-0 ps-0" placeholder="E-mail ou usuário" style="border-radius: 0 8px 8px 0;" />
+                        <label asp-for="Usuario" class="form-label text-secondary fw-semibold small">Login / E-mail</label>
+                        <div class="input-group login-input-group">
+                            <span class="input-group-text border-end-0"><i class="bi bi-envelope"></i></span>
+                            <input asp-for="Usuario" type="text" class="form-control border-start-0 ps-1" placeholder="seu@email.com" autocomplete="username" autofocus />
                         </div>
                         <span asp-validation-for="Usuario" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="Senha" class="form-label text-secondary fw-semibold" style="font-size: 0.85rem;">Senha</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light border-end-0 text-muted" style="border-radius: 8px 0 0 8px;"><i class="bi bi-lock"></i></span>
-                            <input asp-for="Senha" type="password" id="inputSenha" class="form-control border-start-0 border-end-0 ps-0" placeholder="Digite sua senha" />
-                            <span class="input-group-text bg-light border-start-0 text-muted" style="border-radius: 0 8px 8px 0; cursor: pointer;" onclick="toggleSenha()">
+                        <label asp-for="Senha" class="form-label text-secondary fw-semibold small">Senha</label>
+                        <div class="input-group login-input-group">
+                            <span class="input-group-text border-end-0"><i class="bi bi-lock"></i></span>
+                            <input asp-for="Senha" type="password" id="inputSenha" class="form-control border-start-0 border-end-0 ps-1" placeholder="Digite sua senha" autocomplete="current-password" />
+                            <button type="button" class="input-group-text border-start-0" onclick="toggleSenha()" aria-label="Mostrar ou ocultar senha">
                                 <i class="bi bi-eye-slash" id="iconeOlho"></i>
-                            </span>
+                            </button>
                         </div>
                         <span asp-validation-for="Senha" class="text-danger small"></span>
                     </div>
 
                     <div class="form-check mb-4">
                         <input asp-for="LembrarMe" class="form-check-input" type="checkbox" id="lembrarMe" />
-                        <label class="form-check-label text-secondary fw-semibold" for="lembrarMe" style="font-size: 0.85rem;">
-                            Lembrar-me
+                        <label class="form-check-label text-secondary fw-medium small" for="lembrarMe">
+                            Manter conectado neste dispositivo
                         </label>
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center mb-4" style="font-size: 0.85rem;">
-                        <a href="#" class="text-decoration-none text-primary fw-semibold">Primeiro acesso</a>
-                        <a href="#" class="text-decoration-none text-primary fw-semibold">Esqueceu a sua senha?</a>
-                    </div>
-
-                    <button type="submit" class="btn btn-login w-100 shadow-sm">Entrar na plataforma</button>
+                    <button type="submit" class="btn btn-login w-100 shadow-sm">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Entrar na plataforma
+                    </button>
                 </form>
 
+                <div class="text-center text-muted mt-4 pt-3 border-top" style="font-size: 0.78rem;">
+                    <i class="bi bi-shield-lock-fill text-primary me-1"></i> Acesso exclusivo protegido por criptografia TLS &amp; monitorado.
+                </div>
             </div>
         </div>
 
-        <!-- Lado Direito: Painel Visual com Identidade Azul Original -->
+        <!-- Lado Direito: Painel Visual Institucional -->
         <div class="visual-side">
+            <div class="visual-card">
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3 small fw-semibold" style="background: rgba(255,255,255,0.14);">
+                    <i class="bi bi-shield-check"></i> Plataforma Privada de Formação
+                </div>
+                <h2 class="fw-bold mb-3" style="font-size: 2rem; line-height: 1.2;">
+                    Estude no seu ritmo com laboratórios práticos em VPN.
+                </h2>
+                <p class="mb-4" style="color: rgba(255,255,255,0.82); font-size: 0.95rem; line-height: 1.6;">
+                    Trilhas completas, caderno de anotações em Markdown, acervo em PDF e emissão de certificados validáveis.
+                </p>
+
+                <div class="d-flex flex-column gap-3">
+                    <div class="visual-feature">
+                        <div class="visual-feature-icon"><i class="bi bi-play-circle-fill"></i></div>
+                        <div>
+                            <div class="fw-semibold small">Videoaulas sob demanda</div>
+                            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.75);">Retome exatamente de onde parou com controle de velocidade e atalhos.</div>
+                        </div>
+                    </div>
+
+                    <div class="visual-feature">
+                        <div class="visual-feature-icon"><i class="bi bi-cpu-fill"></i></div>
+                        <div>
+                            <div class="fw-semibold small">Laboratórios Isolados via WireGuard</div>
+                            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.75);">Ambientes práticos efêmeros dedicados para cada módulo do curso.</div>
+                        </div>
+                    </div>
+
+                    <div class="visual-feature">
+                        <div class="visual-feature-icon"><i class="bi bi-award-fill"></i></div>
+                        <div>
+                            <div class="fw-semibold small">Gamificação &amp; Certificação</div>
+                            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.75);">Conquistas por módulo concluído e certificado oficial com código público.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
     <script>
         function toggleSenha() {
             const input = document.getElementById('inputSenha');

@@ -1,46 +1,58 @@
 @page
 @model AvaAcademico.Pages.Certificados.EmitirModel
 @{
-    Layout = null; // Layout limpo e independente para impressão perfeita em PDF
+    Layout = null;
+    var nomeAluno = Model.Aluno.NomeCompleto ?? Model.Aluno.UserName ?? "Aluno";
+    var dataPtBr = Model.Certificado.DataEmissao.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("pt-BR"));
 }
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Certificado - @Model.Curso.Titulo - @(Model.Aluno.NomeCompleto ?? Model.Aluno.UserName)</title>
+    <title>Certificado — @Model.Curso.Titulo — @nomeAluno</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+
     <style>
         @@page {
             size: A4 landscape;
             margin: 0;
         }
 
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
         body {
-            background-color: #525659;
+            background: #1e293b;
             font-family: 'Inter', sans-serif;
             margin: 0;
-            padding: 20px 0;
+            padding: 24px 16px 40px 16px;
             display: flex;
             flex-direction: column;
             align-items: center;
+            gap: 24px;
             min-height: 100vh;
         }
 
         .no-print-bar {
             width: 100%;
-            max-width: 1100px;
-            margin-bottom: 20px;
+            max-width: 297mm;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px 20px;
-            background: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 12px 20px;
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
         }
 
         .certificate-sheet {
@@ -48,239 +60,724 @@
             height: 210mm;
             background: #ffffff;
             position: relative;
-            padding: 15mm;
-            box-sizing: border-box;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 10mm;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+            overflow: hidden;
+            page-break-after: always;
+            break-after: page;
+        }
+
+        .certificate-sheet:last-of-type {
+            page-break-after: auto;
+            break-after: auto;
+        }
+
+        /* Moldura Executiva Azul Marinho & Ouro Acetinado */
+        .frame-outer {
+            width: 100%;
+            height: 100%;
+            border: 3.5px solid #0a2342;
+            padding: 4.5px;
+            position: relative;
+            background: #ffffff;
+        }
+
+        .frame-mid {
+            width: 100%;
+            height: 100%;
+            border: 1.5px solid #c89b3c;
+            padding: 5px;
+            position: relative;
+        }
+
+        .frame-inner {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #cbd5e1;
+            padding: 16px 34px 18px 34px;
+            position: relative;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            background:
+                radial-gradient(circle at 50% 42%, rgba(0, 75, 160, 0.035) 0%, rgba(255, 255, 255, 0) 65%),
+                linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
             overflow: hidden;
         }
 
-        .border-outer {
-            border: 4px solid #004ba0;
-            height: 100%;
-            padding: 6px;
-            position: relative;
-            box-sizing: border-box;
+        /* Ornamentos de Canto SVG */
+        .corner-ornament {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            pointer-events: none;
+            z-index: 2;
         }
+        .corner-tl { top: 6px; left: 6px; }
+        .corner-tr { top: 6px; right: 6px; transform: scaleX(-1); }
+        .corner-bl { bottom: 6px; left: 6px; transform: scaleY(-1); }
+        .corner-br { bottom: 6px; right: 6px; transform: scale(-1, -1); }
 
-        .border-inner {
-            border: 1px solid #d4af37;
-            height: 100%;
-            padding: 20px 35px;
+        /* Marca d'água sutil ao fundo */
+        .cert-watermark {
+            position: absolute;
+            inset: 0;
             display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            text-align: center;
-            position: relative;
-            background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0.035;
+            z-index: 0;
         }
 
+        .cert-layer {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Cabeçalho Frente */
         .cert-header {
-            margin-top: 5px;
+            text-align: center;
+            padding-top: 4px;
+        }
+
+        .cert-brand-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 6px;
         }
 
         .cert-institution {
             font-family: 'Cinzel', serif;
-            font-size: 1.6rem;
-            letter-spacing: 4px;
-            color: #004ba0;
+            font-size: 1.55rem;
+            letter-spacing: 5px;
+            color: #0a2342;
             font-weight: 800;
             text-transform: uppercase;
+            line-height: 1;
         }
 
         .cert-sub-institution {
-            font-size: 0.8rem;
-            letter-spacing: 2px;
-            color: #666;
+            font-size: 0.7rem;
+            letter-spacing: 2.5px;
+            color: #64748b;
             text-transform: uppercase;
-            margin-top: 2px;
+            font-weight: 600;
         }
 
         .cert-title {
             font-family: 'Cinzel', serif;
-            font-size: 2.3rem;
-            color: #1a1a1a;
-            letter-spacing: 6px;
-            margin-top: 15px;
+            font-size: 2.25rem;
+            color: #0a2342;
+            letter-spacing: 5px;
+            margin-top: 10px;
+            margin-bottom: 4px;
             font-weight: 700;
             text-transform: uppercase;
         }
 
-        .cert-body {
-            margin: 15px 0;
+        .gold-divider {
+            width: 180px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #c89b3c, transparent);
+            margin: 4px auto 0 auto;
         }
 
-        .cert-text-intro {
-            font-size: 0.95rem;
-            color: #555;
-            margin-bottom: 8px;
+        /* Corpo Frente */
+        .cert-body {
+            text-align: center;
+            margin: 6px 0;
+        }
+
+        .cert-intro {
+            font-size: 0.92rem;
+            color: #475569;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
         }
 
         .cert-student-name {
-            font-family: 'Cinzel', serif;
-            font-size: 2rem;
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: 2.45rem;
             font-weight: 700;
             color: #004ba0;
-            border-bottom: 2px solid #d4af37;
             display: inline-block;
-            padding: 0 30px 4px 30px;
-            margin: 5px 0 12px 0;
-            text-transform: uppercase;
+            padding: 0 36px 6px 36px;
+            border-bottom: 2px solid #c89b3c;
+            margin: 2px 0 12px 0;
+            line-height: 1.15;
         }
 
         .cert-description {
-            font-size: 1.05rem;
-            color: #444;
-            max-width: 850px;
+            font-size: 0.96rem;
+            color: #334155;
+            max-width: 820px;
             margin: 0 auto;
-            line-height: 1.6;
+            line-height: 1.55;
         }
 
-        .cert-course-name {
+        .cert-course-title {
+            font-family: 'Cinzel', serif;
             font-weight: 700;
-            color: #000;
-            font-size: 1.15rem;
+            color: #0a2342;
+            font-size: 1.32rem;
+            letter-spacing: 1px;
+            margin: 8px 0;
         }
 
-        .cert-footer {
-            margin-bottom: 5px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            padding: 0 20px;
-        }
-
-        .signature-box {
-            text-align: center;
-            width: 220px;
-        }
-
-        .signature-line {
-            border-top: 1px solid #333;
-            margin-top: 8px;
-            padding-top: 4px;
-            font-size: 0.75rem;
-            color: #444;
+        .cert-metrics-strip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            padding: 7px 18px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            color: #1e293b;
             font-weight: 600;
         }
 
-        .seal-badge {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #d4af37 0%, #aa8c2c 100%);
+        .cert-metrics-strip span i {
+            color: #004ba0;
+            margin-right: 4px;
+        }
+
+        /* Rodapé Frente */
+        .cert-footer {
+            display: grid;
+            grid-template-columns: 1.45fr 0.7fr 1.1fr;
+            align-items: end;
+            gap: 16px;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .verify-block {
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            text-align: left;
+        }
+
+        .qr-box {
+            width: 74px;
+            height: 74px;
+            padding: 4px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            display: flex;
             align-items: center;
             justify-content: center;
-            color: #fff;
-            box-shadow: 0 4px 10px rgba(212, 175, 55, 0.4);
-            border: 2px dashed #fff;
+            flex-shrink: 0;
         }
 
-        .verification-info {
-            text-align: left;
-            font-size: 0.7rem;
-            color: #666;
-            line-height: 1.4;
+        .qr-box svg,
+        .qr-box img {
+            width: 100%;
+            height: 100%;
+            display: block;
         }
 
-        .signature-hand {
-            font-family: 'Pinyon Script', cursive;
-            font-size: 1.8rem;
-            color: #002b66;
-            margin-bottom: -8px;
+        .verify-meta {
+            font-size: 0.67rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .verify-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-weight: 700;
+            color: #0a2342;
+            font-size: 0.74rem;
+        }
+
+        .seal-col {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .signature-col {
+            text-align: center;
+        }
+
+        .signature-script {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 1.35rem;
+            color: #0a2342;
+            margin-bottom: 2px;
+        }
+
+        .signature-rule {
+            border-top: 1.5px solid #0a2342;
+            padding-top: 5px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .signature-sub {
+            font-size: 0.65rem;
+            color: #64748b;
+        }
+
+        /* ==============================================================
+           Página 2 — Verso: Conteúdo Programático (3 colunas compactas)
+           ============================================================== */
+        .verso-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #0a2342;
+            margin-bottom: 10px;
+        }
+
+        .verso-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #0a2342;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .syllabus-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px 14px;
+            flex: 1 1 auto;
+            align-content: start;
+        }
+
+        .syllabus-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 6px;
+            padding: 3.5px 7px;
+            border-bottom: 1px dashed #e2e8f0;
+            font-size: 0.67rem;
+            line-height: 1.25;
+            color: #1e293b;
+        }
+
+        .syllabus-num {
+            font-weight: 700;
+            color: #004ba0;
+            flex-shrink: 0;
+        }
+
+        .syllabus-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .syllabus-meta {
+            color: #64748b;
+            font-size: 0.62rem;
+            flex-shrink: 0;
+        }
+
+        .verso-footer {
+            padding-top: 8px;
+            border-top: 1px solid #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.68rem;
+            color: #475569;
+        }
+
+        body.hide-verso #versoSheet {
+            display: none !important;
+        }
+
+        body.hide-verso #frenteSheet {
+            page-break-after: auto;
+            break-after: auto;
         }
 
         @@media print {
             body {
-                background: none;
+                background: #ffffff;
                 padding: 0;
+                gap: 0;
             }
-            .no-print-bar {
+            .no-print-bar,
+            .no-print-modal,
+            .modal-backdrop {
                 display: none !important;
             }
             .certificate-sheet {
                 box-shadow: none;
-                width: 100vw;
-                height: 100vh;
-                padding: 10mm;
+                margin: 0;
+                width: 297mm;
+                height: 210mm;
             }
         }
     </style>
 </head>
 <body>
 
-    <!-- Barra de Controle Superior (Não é impressa) -->
+    <!-- Barra de Ações (Não impressa) -->
     <div class="no-print-bar">
-        <div class="d-flex align-items-center gap-3">
-            <a href="/Perfil" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <div class="d-flex align-items-center flex-wrap gap-3">
+            <a href="/Perfil" class="btn btn-outline-light btn-sm rounded-pill px-3">
                 <i class="bi bi-arrow-left me-1"></i> Voltar ao Perfil
             </a>
-            <span class="fw-semibold text-dark small">
-                <i class="bi bi-patch-check-fill text-success me-1"></i> Certificado Autêntico &middot; Código: <strong>@Model.Certificado.CodigoAutenticidade</strong>
+            <span class="small">
+                <i class="bi bi-patch-check-fill text-success me-1"></i>
+                Código: <strong class="font-monospace">@Model.Certificado.CodigoAutenticidade</strong>
+                &bull; SHA-256: <strong class="font-monospace text-warning">@Model.AssinaturaDigital</strong>
             </span>
         </div>
-        <div class="d-flex gap-2">
+
+        <div class="d-flex align-items-center flex-wrap gap-3">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="toggleVerso" checked onchange="document.body.classList.toggle('hide-verso', !this.checked)">
+                <label class="form-check-label small" for="toggleVerso">Incluir Verso (Conteúdo Programático)</label>
+            </div>
+
+            <button type="button" class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-bold shadow-sm" onclick="abrirEstudioCertificado()">
+                <i class="bi bi-stars me-1"></i> Card LinkedIn / Instagram (PNG)
+            </button>
+
+            <a href="@($"https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name={Uri.EscapeDataString(Model.Curso.Titulo)}&organizationName=EJ+Academy&issueYear={Model.Certificado.DataEmissao.Year}&issueMonth={Model.Certificado.DataEmissao.Month}&certUrl={Uri.EscapeDataString(Model.UrlValidacaoPublica)}&certId={Uri.EscapeDataString(Model.Certificado.CodigoAutenticidade)}")"
+               target="_blank" rel="noopener"
+               class="btn btn-sm rounded-pill px-3 fw-semibold text-white" style="background-color: #0a66c2;">
+                <i class="bi bi-linkedin me-1"></i> Adicionar ao LinkedIn
+            </a>
+
+            <button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3" id="btnCopiarLinkCert" onclick="copiarLinkValidacao()">
+                <i class="bi bi-link-45deg me-1"></i> Copiar Link
+            </button>
+
             <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold shadow-sm" onclick="window.print()">
-                <i class="bi bi-printer-fill me-1"></i> Imprimir / Salvar como PDF
+                <i class="bi bi-printer-fill me-1"></i> Salvar PDF
             </button>
         </div>
     </div>
 
-    <!-- Folha do Certificado -->
-    <div class="certificate-sheet">
-        <div class="border-outer">
-            <div class="border-inner">
+    <!-- ============================================================
+         PÁGINA 1: FRENTE DO CERTIFICADO
+         ============================================================ -->
+    <section class="certificate-sheet" id="frenteSheet">
+        <div class="frame-outer">
+            <div class="frame-mid">
+                <div class="frame-inner">
 
-                <!-- Topo -->
-                <div class="cert-header">
-                    <div class="cert-institution">EJL Academy</div>
-                    <div class="cert-sub-institution">Ambiente Virtual de Aprendizagem &middot; Formação Profissional</div>
-                    <div class="cert-title">Certificado de Conclusão</div>
+                    <!-- Ornamentos dos 4 cantos -->
+                    @for (int c = 0; c < 4; c++)
+                    {
+                        var cls = c switch { 0 => "corner-tl", 1 => "corner-tr", 2 => "corner-bl", _ => "corner-br" };
+                        <svg class="corner-ornament @cls" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M4 56V4H56" stroke="#c89b3c" stroke-width="2.5"/>
+                            <path d="M12 44V12H44" stroke="#0a2342" stroke-width="1.2"/>
+                            <circle cx="12" cy="12" r="3" fill="#c89b3c"/>
+                        </svg>
+                    }
+
+                    <!-- Marca d'água central -->
+                    <div class="cert-watermark">
+                        <svg width="340" height="340" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <polygon points="100,10 180,55 180,145 100,190 20,145 20,55" stroke="#0a2342" stroke-width="6" fill="none"/>
+                            <polygon points="100,26 166,63 166,137 100,174 34,137 34,63" stroke="#c89b3c" stroke-width="2" fill="none"/>
+                            <text x="100" y="114" text-anchor="middle" font-family="Cinzel, serif" font-weight="800" font-size="56" fill="#0a2342">EJ</text>
+                        </svg>
+                    </div>
+
+                    <!-- Cabeçalho -->
+                    <header class="cert-header cert-layer">
+                        <div class="cert-brand-row">
+                            <svg width="42" height="46" viewBox="0 0 64 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <polygon points="32,3 60,19 60,51 32,67 4,51 4,19" fill="#0a2342" stroke="#c89b3c" stroke-width="3"/>
+                                <polygon points="32,10 53,22 53,48 32,60 11,48 11,22" fill="none" stroke="#c89b3c" stroke-width="1" opacity="0.65"/>
+                                <text x="32" y="42" text-anchor="middle" font-family="Cinzel, serif" font-weight="800" font-size="22" fill="#ffffff">EJ</text>
+                            </svg>
+                            <div class="text-start">
+                                <div class="cert-institution">EJ Academy</div>
+                                <div class="cert-sub-institution">Ambiente Virtual de Aprendizagem &middot; Formação Técnica Especializada</div>
+                            </div>
+                        </div>
+
+                        <div class="cert-title">Certificado de Conclusão</div>
+                        <div class="gold-divider"></div>
+                    </header>
+
+                    <!-- Corpo Principal -->
+                    <main class="cert-body cert-layer">
+                        <div class="cert-intro">Certificamos, para os devidos fins, que</div>
+                        <div class="cert-student-name">@nomeAluno</div>
+
+                        <div class="cert-description">
+                            concluiu com aproveitamento integral a formação profissional
+                            <div class="cert-course-title">@Model.Curso.Titulo</div>
+                            cumprindo integralmente a carga horária de <strong>@Model.Certificado.CargaHorariaHoras horas</strong> de atividades teórico-práticas, avaliações e exercícios aplicados.
+                        </div>
+
+                        <div class="cert-metrics-strip">
+                            <span><i class="bi bi-clock-fill"></i> @Model.Certificado.CargaHorariaHoras Horas</span>
+                            <span>&bull;</span>
+                            <span><i class="bi bi-journal-check"></i> @Model.ModulosOrdenados.Count Módulos</span>
+                            <span>&bull;</span>
+                            <span><i class="bi bi-play-circle-fill"></i> @Model.TotalAulas Aulas Concluídas</span>
+                            @if (Model.TotalLabsCurso > 0)
+                            {
+                                <span>&bull;</span>
+                                <span><i class="bi bi-cpu-fill"></i> @Model.LabsConcluidosCount/@Model.TotalLabsCurso Labs Práticos VPN</span>
+                            }
+                        </div>
+                    </main>
+
+                    <!-- Rodapé com QR Code, Selo Dourado SVG e Assinatura -->
+                    <footer class="cert-footer cert-layer">
+                        <!-- Esquerda: QR Code + Autenticidade -->
+                        <div class="verify-block">
+                            <div class="qr-box" id="qrCodeContainer" title="Escaneie para validar este certificado">
+                                <img id="qrFallbackImg" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=2&data=@Uri.EscapeDataString(Model.UrlValidacaoPublica)" alt="QR Code de Validação" />
+                            </div>
+                            <div class="verify-meta">
+                                <div><strong>Autenticidade:</strong> <span class="verify-code">@Model.Certificado.CodigoAutenticidade</span></div>
+                                <div><strong>Assinatura SHA-256:</strong> <span class="verify-code">@Model.AssinaturaDigital</span></div>
+                                <div><strong>Emitido em:</strong> @dataPtBr</div>
+                                <div style="color: #004ba0; font-weight: 600;">academy.ejsistemaseautomacao.com.br/Certificados/Validar</div>
+                            </div>
+                        </div>
+
+                        <!-- Centro: Selo Dourado Vetorial -->
+                        <div class="seal-col">
+                            <svg width="88" height="88" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="goldGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#f5d78e"/>
+                                        <stop offset="50%" stop-color="#c89b3c"/>
+                                        <stop offset="100%" stop-color="#8c681d"/>
+                                    </linearGradient>
+                                </defs>
+                                <circle cx="60" cy="60" r="54" fill="url(#goldGrad)"/>
+                                <circle cx="60" cy="60" r="47" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3 3"/>
+                                <circle cx="60" cy="60" r="41" fill="#0a2342" stroke="#f5d78e" stroke-width="1.5"/>
+                                <text x="60" y="53" text-anchor="middle" font-family="Cinzel, serif" font-weight="800" font-size="18" fill="#f5d78e">EJ</text>
+                                <text x="60" y="68" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="8" letter-spacing="1.2" fill="#ffffff">VERIFICADO</text>
+                                <text x="60" y="80" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="6.5" fill="#f5d78e">@Model.Certificado.DataEmissao.Year</text>
+                            </svg>
+                        </div>
+
+                        <!-- Direita: Assinatura Institucional -->
+                        <div class="signature-col">
+                            <div class="signature-script">EJ Academy</div>
+                            <div class="signature-rule">Diretoria Acadêmica &amp; Coordenação Técnica</div>
+                            <div class="signature-sub">Certificado Digital Autoassinado &middot; EJ Sistemas e Automação</div>
+                        </div>
+                    </footer>
+
                 </div>
+            </div>
+        </div>
+    </section>
 
-                <!-- Conteúdo Central -->
-                <div class="cert-body">
-                    <div class="cert-text-intro">Certificamos com mérito e honra que</div>
-                    <div class="cert-student-name">@(Model.Aluno.NomeCompleto ?? Model.Aluno.UserName)</div>
-                    <div class="cert-description">
-                        concluiu com êxito todos os módulos e requisitos acadêmicos da trilha de aprendizado
-                        <div class="cert-course-name my-2">@Model.Curso.Titulo</div>
-                        cumprindo satisfatoriamente a carga horária total de <strong>@Model.Certificado.CargaHorariaHoras horas</strong> de atividades teórico-práticas.
+    <!-- ============================================================
+         PÁGINA 2: VERSO — CONTEÚDO PROGRAMÁTICO COMPLETO
+         ============================================================ -->
+    <section class="certificate-sheet" id="versoSheet">
+        <div class="frame-outer">
+            <div class="frame-mid">
+                <div class="frame-inner" style="padding: 16px 26px;">
+
+                    <div class="verso-header cert-layer">
+                        <div>
+                            <div class="verso-title">Conteúdo Programático &amp; Histórico Prático</div>
+                            <div style="font-size: 0.78rem; color: #475569;">
+                                <strong>@Model.Curso.Titulo</strong> &middot; Concluinte: <strong>@nomeAluno</strong>
+                            </div>
+                        </div>
+                        <div class="text-end" style="font-size: 0.75rem; color: #0a2342; font-weight: 700;">
+                            <div>@Model.ModulosOrdenados.Count Módulos &bull; @Model.TotalAulas Aulas</div>
+                            <div style="color: #64748b; font-weight: 600;">Carga Horária: @Model.Certificado.CargaHorariaHoras horas</div>
+                        </div>
                     </div>
+
+                    <div class="syllabus-grid cert-layer">
+                        @foreach (var mod in Model.ModulosOrdenados)
+                        {
+                            var aulasMod = mod.Aulas.Count;
+                            var minsMod = mod.Aulas.Sum(a => a.DuracaoMinutos);
+                            var durStr = minsMod >= 60 ? $"{minsMod / 60}h{minsMod % 60:D2}m" : $"{minsMod}m";
+                            <div class="syllabus-item">
+                                <span class="syllabus-num">@mod.Ordem.ToString("D2").</span>
+                                <span class="syllabus-name" title="@mod.Titulo">@mod.Titulo</span>
+                                <span class="syllabus-meta">@aulasMod aulas@(minsMod > 0 ? $" • {durStr}" : "")</span>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="verso-footer cert-layer">
+                        <div>
+                            <strong>EJ Academy</strong> &middot; Código: <span class="verify-code">@Model.Certificado.CodigoAutenticidade</span> &middot; SHA-256: <span class="verify-code">@Model.AssinaturaDigital</span>
+                        </div>
+                        <div>
+                            Validação pública: <strong>@Model.UrlValidacaoPublica</strong>
+                        </div>
+                    </div>
+
                 </div>
+            </div>
+        </div>
+    </section>
 
-                <!-- Rodapé com Assinaturas e Autenticidade -->
-                <div class="cert-footer">
-                    <!-- Código e Validação -->
-                    <div class="verification-info">
-                        <div><strong>Código de Autenticidade:</strong> @Model.Certificado.CodigoAutenticidade</div>
-                        <div><strong>Data de Emissão:</strong> @Model.Certificado.DataEmissao.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("pt-BR"))</div>
-                        <div class="text-muted">Validação pública: ejlacademy.com.br/Certificados/Validar</div>
-                    </div>
-
-                    <!-- Selo Dourado -->
-                    <div class="seal-badge">
-                        <i class="bi bi-award-fill fs-4"></i>
-                        <span style="font-size: 0.55rem; font-weight: 800; text-transform: uppercase;">Oficial</span>
-                    </div>
-
-                    <!-- Assinatura Direção -->
-                    <div class="signature-box">
-                        <div class="signature-hand">Eduardo J. L.</div>
-                        <div class="signature-line">
-                            Diretoria Acadêmica<br />
-                            <span class="text-muted" style="font-size: 0.65rem;">EJLAcademy Institucional</span>
+    <!-- Modal Estúdio Social do Certificado (Não impresso) -->
+    <div class="modal fade no-print-modal" id="modalCertShareStudio" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background: #0f172a; color: #f8fafc;">
+                <div class="modal-header border-secondary py-3 px-4">
+                    <h5 class="modal-title fw-bold mb-0"><i class="bi bi-stars text-warning me-2"></i>Card de Alto Impacto para Redes Sociais</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-4 align-items-start">
+                        <div class="col-lg-8">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 cert-fmt-btn" onclick="trocarFmtCert('linkedin', this)">
+                                        <i class="bi bi-linkedin me-1"></i> LinkedIn / X (1600×900)
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3 cert-fmt-btn" onclick="trocarFmtCert('instagram', this)">
+                                        <i class="bi bi-instagram me-1"></i> Instagram (1080×1350)
+                                    </button>
+                                </div>
+                                <span class="text-white-50 small"><i class="bi bi-qr-code me-1"></i>QR Code incluído no PNG</span>
+                            </div>
+                            <div class="p-3 rounded-4 border border-secondary text-center" style="background: #020617;">
+                                <canvas id="certShareCanvas" style="max-width: 100%; max-height: 460px; height: auto; border-radius: 10px;"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-lg-4 d-flex flex-column gap-3">
+                            <div>
+                                <label class="form-label fw-bold small text-warning mb-1">Texto Pronto para Publicação</label>
+                                <textarea id="certShareCaption" class="form-control bg-dark text-light border-secondary small" rows="9" style="font-size: 0.84rem; line-height: 1.5;"></textarea>
+                            </div>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-warning text-dark rounded-pill py-2 fw-bold" onclick="baixarCertPng()">
+                                    <i class="bi bi-download me-1"></i> Baixar Card PNG (Alta Definição)
+                                </button>
+                                <button type="button" class="btn btn-outline-light rounded-pill py-2 fw-semibold" id="btnCopiarPostCert" onclick="copiarPostCert()">
+                                    <i class="bi bi-clipboard-check me-1"></i> Copiar Texto para Post
+                                </button>
+                                <a href="https://www.linkedin.com/feed/?shareActive=true" target="_blank" rel="noopener" class="btn rounded-pill py-2 fw-semibold text-white" style="background-color: #0a66c2;">
+                                    <i class="bi bi-linkedin me-1"></i> Abrir LinkedIn para Postar
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
-
             </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script src="~/js/share-card.js" asp-append-version="true"></script>
+    <script>
+        const certSocialData = {
+            cursoTitulo: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Curso.Titulo)),
+            alunoNome: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(nomeAluno)),
+            cargaHoraria: @Model.Certificado.CargaHorariaHoras,
+            totalModulos: @Model.ModulosOrdenados.Count,
+            totalAulas: @Model.TotalAulas,
+            totalLabs: @Model.TotalLabsCurso,
+            labsConcluidos: @Model.LabsConcluidosCount,
+            codigo: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Certificado.CodigoAutenticidade)),
+            assinatura: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AssinaturaDigital)),
+            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(dataPtBr)),
+            urlValidacao: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.UrlValidacaoPublica))
+        };
+        let certShareFmt = 'linkedin';
+
+        (function () {
+            try {
+                if (typeof qrcode === 'function') {
+                    const qr = qrcode(0, 'M');
+                    qr.addData(certSocialData.urlValidacao);
+                    qr.make();
+                    const container = document.getElementById('qrCodeContainer');
+                    if (container) {
+                        container.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+                    }
+                }
+            } catch (e) { }
+        })();
+
+        function abrirEstudioCertificado() {
+            const cap = document.getElementById('certShareCaption');
+            if (cap && window.EjShareStudio) {
+                cap.value = window.EjShareStudio.buildSocialCaption('certificate', certSocialData);
+            }
+            const modal = new bootstrap.Modal(document.getElementById('modalCertShareStudio'));
+            modal.show();
+            setTimeout(() => renderCertCanvas(), 140);
+        }
+
+        function trocarFmtCert(fmt, btn) {
+            certShareFmt = fmt;
+            document.querySelectorAll('.cert-fmt-btn').forEach(b => {
+                b.className = 'btn btn-sm btn-outline-light rounded-pill px-3 cert-fmt-btn';
+            });
+            if (btn) btn.className = 'btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 cert-fmt-btn';
+            renderCertCanvas();
+        }
+
+        async function renderCertCanvas() {
+            const canvas = document.getElementById('certShareCanvas');
+            if (canvas && window.EjShareStudio) {
+                await window.EjShareStudio.renderCertificateCard(canvas, certSocialData, certShareFmt);
+            }
+        }
+
+        function baixarCertPng() {
+            const canvas = document.getElementById('certShareCanvas');
+            if (!canvas || !window.EjShareStudio) return;
+            window.EjShareStudio.downloadCanvasPng(canvas, `Certificado_EJ_Academy_${certSocialData.codigo}_${certShareFmt}.png`);
+        }
+
+        function copiarPostCert() {
+            const box = document.getElementById('certShareCaption');
+            const btn = document.getElementById('btnCopiarPostCert');
+            if (!box) return;
+            navigator.clipboard.writeText(box.value).then(() => {
+                if (btn) {
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Texto Copiado!';
+                    setTimeout(() => { btn.innerHTML = orig; }, 1800);
+                }
+            });
+        }
+
+        function copiarLinkValidacao() {
+            const url = certSocialData.urlValidacao;
+            const btn = document.getElementById('btnCopiarLinkCert');
+            navigator.clipboard.writeText(url).then(() => {
+                if (btn) {
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Copiado!';
+                    btn.className = 'btn btn-success btn-sm rounded-pill px-3';
+                    setTimeout(() => {
+                        btn.innerHTML = orig;
+                        btn.className = 'btn btn-outline-info btn-sm rounded-pill px-3';
+                    }, 2000);
+                }
+            });
+        }
+    </script>
 </body>
 </html>

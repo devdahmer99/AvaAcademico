@@ -9,8 +9,7 @@ using System.IO;
 namespace AvaAcademico.Pages.Aulas;
 
 [Authorize(Roles = "Administrador")]
-[IgnoreAntiforgeryToken(Order = 1001)] // Permite requisições assíncronas de upload via Fetch/FormData
-[RequestSizeLimit(524288000)]
+[RequestSizeLimit(209715200)]
 public class UploadEmMassaModel : PageModel
 {
     private readonly AvaContext _context;
@@ -66,12 +65,19 @@ public class UploadEmMassaModel : PageModel
             return BadRequest(new { success = false, message = "Arquivo de vídeo não enviado ou vazio." });
         }
 
+        var extensoesPermitidas = new[] { ".mp4", ".webm", ".ogg", ".mov" };
+        var extensao = Path.GetExtension(video.FileName).ToLowerInvariant();
+        if (!extensoesPermitidas.Contains(extensao))
+        {
+            return BadRequest(new { success = false, message = "Formato de vídeo não permitido. Use MP4, WebM, OGG ou MOV." });
+        }
+
         try
         {
             var pastaDestino = Path.Combine(_env.WebRootPath, "videos");
             Directory.CreateDirectory(pastaDestino);
 
-            var nomeArquivo = Guid.NewGuid().ToString() + Path.GetExtension(video.FileName);
+            var nomeArquivo = $"{Guid.NewGuid():N}{extensao}";
             var caminhoFisico = Path.Combine(pastaDestino, nomeArquivo);
 
             using (var stream = new FileStream(caminhoFisico, FileMode.Create))
@@ -100,9 +106,9 @@ public class UploadEmMassaModel : PageModel
                 message = "Aula cadastrada com sucesso!"
             });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return StatusCode(500, new { success = false, message = $"Erro ao salvar aula: {ex.Message}" });
+            return StatusCode(500, new { success = false, message = "Erro interno ao salvar aula." });
         }
     }
 }

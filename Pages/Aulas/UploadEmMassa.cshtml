@@ -166,6 +166,7 @@
     }
 </style>
 
+<form id="antiForgeryUploadForm" class="d-none">@Html.AntiForgeryToken()</form>
 <script>
     let listaArquivos = []; // Array de { file, titulo, ordem, status: 'pendente'|'enviando'|'sucesso'|'erro', progresso: 0, erroMsg: '' }
     let proximaOrdemBase = 1;
@@ -481,6 +482,8 @@
 
             const xhr = new XMLHttpRequest();
             xhr.open("POST", "?handler=UploadIndividual", true);
+            const afToken = document.querySelector("#antiForgeryUploadForm input[name='__RequestVerificationToken']")?.value;
+            if (afToken) xhr.setRequestHeader("RequestVerificationToken", afToken);
 
             xhr.upload.onprogress = function (e) {
                 if (e.lengthComputable) {

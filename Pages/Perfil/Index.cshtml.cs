@@ -115,18 +115,40 @@ public class IndexModel : PageModel
         user.Telefone = InputPerfil.Telefone?.Trim();
         user.Bio = InputPerfil.Bio?.Trim();
 
-        // Processamento seguro de upload de foto
+        // Processamento seguro de upload de foto (limite 5MB + magic bytes)
         if (FotoUpload != null && FotoUpload.Length > 0)
         {
+            if (FotoUpload.Length > 5 * 1024 * 1024)
+            {
+                ModelState.AddModelError(string.Empty, "A foto deve ter no máximo 5 MB.");
+                await CarregarDadosAcademicosAsync(user.Id);
+                return Page();
+            }
+
             var extensoesPermitidas = new[] { ".jpg", ".jpeg", ".png", ".webp" };
             var extensao = Path.GetExtension(FotoUpload.FileName).ToLowerInvariant();
-
+            bool assinaturaValida = false;
             if (extensoesPermitidas.Contains(extensao))
+            {
+                byte[] header = new byte[12];
+                using var checkStream = FotoUpload.OpenReadStream();
+                int readBytes = await checkStream.ReadAsync(header, 0, header.Length);
+                if (readBytes >= 4)
+                {
+                    bool isJpg = header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+                    bool isPng = header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
+                    bool isWebp = readBytes >= 12 && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46
+                                  && header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
+                    assinaturaValida = isJpg || isPng || isWebp;
+                }
+            }
+
+            if (assinaturaValida)
             {
                 var pastaAvatares = Path.Combine(_env.WebRootPath, "uploads", "avatares");
                 Directory.CreateDirectory(pastaAvatares);
 
-                var nomeFoto = $"avatar_{user.Id}_{Guid.NewGuid()}{extensao}";
+                var nomeFoto = $"avatar_{user.Id}_{Guid.NewGuid():N}{extensao}";
                 var caminhoFisico = Path.Combine(pastaAvatares, nomeFoto);
 
                 using (var stream = new FileStream(caminhoFisico, FileMode.Create))
@@ -138,7 +160,7 @@ public class IndexModel : PageModel
             }
             else
             {
-                ModelState.AddModelError(string.Empty, "Formato de foto inválido. Use JPG, PNG ou WebP.");
+                ModelState.AddModelError(string.Empty, "Arquivo de imagem inválido. Envie JPG, PNG ou WebP autêntico.");
                 await CarregarDadosAcademicosAsync(user.Id);
                 return Page();
             }
@@ -207,30 +229,7 @@ public class IndexModel : PageModel
             .OrderByDescending(a => a.DataInicio)
             .FirstOrDefaultAsync();
 
-        if (AssinaturaAtiva == null)
-        {
-            var planoVip = await _context.Planos.FirstOrDefaultAsync(p => p.Destaque || p.Nome.Contains("VIP"))
-                ?? await _context.Planos.OrderByDescending(p => p.Preco).FirstOrDefaultAsync();
-
-            if (planoVip != null)
-            {
-                AssinaturaAtiva = new AvaAcademico.Models.Assinatura
-                {
-                    UsuarioId = userId,
-                    PlanoId = planoVip.Id,
-                    Plano = planoVip,
-                    Status = "Ativa",
-                    DataInicio = DateTime.UtcNow,
-                    DataFim = DateTime.UtcNow.AddYears(10), // Vitalício
-                    MetodoPagamento = "Acesso VIP Concedido",
-                    ValorPago = planoVip.Preco,
-                    CodigoTransacao = $"VIP-{Guid.NewGuid().ToString("N")[..8].ToUpper()}"
-                };
-
-                _context.Assinaturas.Add(AssinaturaAtiva);
-                await _context.SaveChangesAsync();
-            }
-        }
+        // Assinatura só é ativada após confirmação de pagamento ou concessão administrativa
 
         // 2. Aulas concluídas
         var aulasConcluidasIds = await _context.ProgressosAulas

@@ -1,0 +1,11 @@
+.git
+.vs
+.vscode
+.idea
+bin/
+obj/
+*.bat
+*.ps1
+*.md
+web.config
+.env

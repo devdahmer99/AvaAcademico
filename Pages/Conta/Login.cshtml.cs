@@ -18,7 +18,7 @@ public class LoginModel : PageModel
     }
 
     [BindProperty]
-    [Required(ErrorMessage = "Informe seu e-mail ou usuario.")]
+    [Required(ErrorMessage = "Informe seu e-mail ou usuário.")]
     public string Usuario { get; set; } = string.Empty;
 
     [BindProperty]
@@ -28,6 +28,9 @@ public class LoginModel : PageModel
 
     [BindProperty]
     public bool LembrarMe { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public string? ReturnUrl { get; set; }
 
     public void OnGet()
     {
@@ -43,17 +46,33 @@ public class LoginModel : PageModel
         var usuario = await _userManager.FindByEmailAsync(Usuario) ?? await _userManager.FindByNameAsync(Usuario);
         if (usuario == null)
         {
-            ModelState.AddModelError(string.Empty, "E-mail ou senha invalidos.");
+            ModelState.AddModelError(string.Empty, "E-mail ou senha inválidos.");
             return Page();
         }
 
-        var result = await _signInManager.PasswordSignInAsync(usuario, Senha, LembrarMe, lockoutOnFailure: false);
+        var result = await _signInManager.PasswordSignInAsync(usuario, Senha, LembrarMe, lockoutOnFailure: true);
         if (result.Succeeded)
         {
+            if (!string.IsNullOrWhiteSpace(ReturnUrl) && Url.IsLocalUrl(ReturnUrl))
+            {
+                return LocalRedirect(ReturnUrl);
+            }
             return RedirectToPage("/Index");
         }
+        if (result.IsLockedOut)
+        {
+            ModelState.AddModelError(string.Empty, "Conta temporariamente bloqueada por excesso de tentativas. Tente novamente em 15 minutos.");
+            return Page();
+        }
 
-        ModelState.AddModelError(string.Empty, "E-mail ou senha invalidos.");
+        ModelState.AddModelError(string.Empty, "E-mail ou senha inválidos.");
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostLogoutAsync()
+    {
+        await _signInManager.SignOutAsync();
+        TempData["LogoutMsg"] = "Sessão encerrada com segurança.";
+        return RedirectToPage("/Conta/Login");
     }
 }

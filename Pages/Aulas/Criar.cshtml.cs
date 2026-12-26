@@ -9,6 +9,7 @@ using System.IO;
 namespace AvaAcademico.Pages.Aulas;
 
 [Authorize(Roles = "Administrador")]
+[RequestSizeLimit(209715200)]
 public class CriarModel : PageModel
 {
     private readonly AvaContext _context;
@@ -66,10 +67,19 @@ public class CriarModel : PageModel
     {
         if (VideoUpload != null && VideoUpload.Length > 0)
         {
+            var extensoesPermitidas = new[] { ".mp4", ".webm", ".ogg", ".mov" };
+            var extensao = Path.GetExtension(VideoUpload.FileName).ToLowerInvariant();
+            if (!extensoesPermitidas.Contains(extensao))
+            {
+                ModelState.AddModelError(string.Empty, "Formato de vídeo inválido. Use MP4, WebM, OGG ou MOV.");
+                await OnGetAsync();
+                return Page();
+            }
+
             var pastaDestino = Path.Combine(_env.WebRootPath, "videos");
             Directory.CreateDirectory(pastaDestino);
 
-            var nomeArquivo = Guid.NewGuid().ToString() + Path.GetExtension(VideoUpload.FileName);
+            var nomeArquivo = $"{Guid.NewGuid():N}{extensao}";
             var caminhoFisico = Path.Combine(pastaDestino, nomeArquivo);
 
             using (var stream = new FileStream(caminhoFisico, FileMode.Create))

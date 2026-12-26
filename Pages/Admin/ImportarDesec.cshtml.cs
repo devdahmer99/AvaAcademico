@@ -23,7 +23,7 @@ public class ImportarDesecModel : PageModel
     }
 
     [BindProperty]
-    public string CaminhoDiretorio { get; set; } = @"C:\Users\Eduar\Downloads\Cópia de Desec - 2020 - NOVO PENTEST PROFISSIONAL-20260906T151005Z-1-007\Desec - 2020 - NOVO PENTEST PROFISSIONAL";
+    public string CaminhoDiretorio { get; set; } = "/app/imports";
 
     public bool DiretorioExiste { get; set; }
     public int TotalModulosDetectados { get; set; }
@@ -159,6 +159,15 @@ public class ImportarDesecModel : PageModel
 
     private void VerificarDiretorio()
     {
+        var basePermitida = Path.GetFullPath("/app/imports");
+        var caminhoResolvido = string.IsNullOrWhiteSpace(CaminhoDiretorio) ? "" : Path.GetFullPath(CaminhoDiretorio);
+        if (!caminhoResolvido.Equals(basePermitida, StringComparison.Ordinal) &&
+            !caminhoResolvido.StartsWith(basePermitida + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            DiretorioExiste = false;
+            return;
+        }
+        CaminhoDiretorio = caminhoResolvido;
         DiretorioExiste = Directory.Exists(CaminhoDiretorio);
         if (DiretorioExiste)
         {

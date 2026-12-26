@@ -9,6 +9,7 @@ using System.IO;
 namespace AvaAcademico.Pages.Admin.Biblioteca;
 
 [Authorize(Roles = "Administrador")]
+[RequestSizeLimit(52428800)]
 public class UploadModel : PageModel
 {
     private readonly AvaContext _context;
@@ -64,11 +65,28 @@ public class UploadModel : PageModel
             return Page();
         }
 
+        if (ArquivoPdf.Length > 50 * 1024 * 1024)
+        {
+            ModelState.AddModelError(string.Empty, "O arquivo PDF deve ter no máximo 50 MB.");
+            return Page();
+        }
+
         var extensao = Path.GetExtension(ArquivoPdf.FileName).ToLowerInvariant();
         if (extensao != ".pdf")
         {
             ModelState.AddModelError(string.Empty, "O arquivo precisa ter a extensão .PDF.");
             return Page();
+        }
+
+        byte[] pdfMagic = new byte[5];
+        using (var checkPdf = ArquivoPdf.OpenReadStream())
+        {
+            int n = await checkPdf.ReadAsync(pdfMagic, 0, pdfMagic.Length);
+            if (n < 5 || pdfMagic[0] != 0x25 || pdfMagic[1] != 0x50 || pdfMagic[2] != 0x44 || pdfMagic[3] != 0x46 || pdfMagic[4] != 0x2D)
+            {
+                ModelState.AddModelError(string.Empty, "O arquivo enviado não é um PDF válido.");
+                return Page();
+            }
         }
 
         var pastaDestino = Path.Combine(_env.WebRootPath, "uploads", "livros");

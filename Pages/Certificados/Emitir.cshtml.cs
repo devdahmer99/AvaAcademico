@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AvaAcademico.Data;
 using AvaAcademico.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -23,6 +25,20 @@ public class EmitirModel : PageModel
     public Certificado Certificado { get; set; } = null!;
     public ApplicationUser Aluno { get; set; } = null!;
     public Curso Curso { get; set; } = null!;
+    public List<Modulo> ModulosOrdenados { get; set; } = new();
+    public int TotalAulas { get; set; }
+    public int TotalLabsCurso { get; set; }
+    public int LabsConcluidosCount { get; set; }
+    public string AssinaturaDigital { get; set; } = string.Empty;
+    public string UrlValidacaoPublica { get; set; } = string.Empty;
+
+    public static string CalcularAssinaturaDigital(Certificado cert)
+    {
+        var payload = $"EJ-ACADEMY|{cert.CodigoAutenticidade}|{cert.UsuarioId}|{cert.CursoId}|{cert.CargaHorariaHoras}|{cert.DataEmissao:yyyy-MM-ddTHH:mm:ssZ}";
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
+        var hex = Convert.ToHexString(bytes)[..16];
+        return $"{hex[..4]}-{hex[4..8]}-{hex[8..12]}-{hex[12..16]}";
+    }
 
     public async Task<IActionResult> OnGetAsync(int cursoId)
     {
@@ -33,23 +49,24 @@ public class EmitirModel : PageModel
 
         Curso = await _context.Cursos
             .Include(c => c.Modulos)
-            .ThenInclude(m => m.Aulas)
+                .ThenInclude(m => m.Aulas)
             .FirstOrDefaultAsync(c => c.Id == cursoId) ?? null!;
 
         if (Curso == null) return NotFound("Curso não encontrado.");
 
-        var todasAulasIds = Curso.Modulos.SelectMany(m => m.Aulas).Select(a => a.Id).ToList();
+        ModulosOrdenados = Curso.Modulos.OrderBy(m => m.Ordem).ToList();
+        var todasAulasIds = ModulosOrdenados.SelectMany(m => m.Aulas).Select(a => a.Id).ToList();
+        TotalAulas = todasAulasIds.Count;
+
         if (!todasAulasIds.Any())
         {
             return BadRequest("Este curso ainda não possui aulas cadastradas.");
         }
 
-        // Verifica se o aluno concluiu todas as aulas
         var aulasConcluidasCount = await _context.ProgressosAulas
             .Where(p => p.UsuarioId == user.Id && todasAulasIds.Contains(p.AulaId))
             .CountAsync();
 
-        // Se for admin ou se tiver concluído todas as aulas, emite o certificado
         bool isConcluido = aulasConcluidasCount >= todasAulasIds.Count;
         bool isAdmin = User.IsInRole("Administrador");
 
@@ -59,27 +76,52 @@ public class EmitirModel : PageModel
             return RedirectToPage("/Cursos/Detalhes", new { id = cursoId });
         }
 
-        // Busca ou gera o certificado
+        var cargaReal = Curso.CargaHorariaHoras > 0 ? Curso.CargaHorariaHoras : 40;
         var cert = await _context.Certificados
             .FirstOrDefaultAsync(c => c.UsuarioId == user.Id && c.CursoId == cursoId);
 
         if (cert == null)
         {
-            var codigoUnico = $"EJL-{DateTime.UtcNow.Year}-{Guid.NewGuid().ToString("N")[..8].ToUpper()}";
+            var codigoUnico = $"EJ-{DateTime.UtcNow.Year}-{Guid.NewGuid().ToString("N")[..8].ToUpper()}";
             cert = new Certificado
             {
                 UsuarioId = user.Id,
                 CursoId = cursoId,
                 CodigoAutenticidade = codigoUnico,
-                CargaHorariaHoras = Curso.CargaHorariaHoras > 0 ? Curso.CargaHorariaHoras : 40,
+                CargaHorariaHoras = cargaReal,
                 DataEmissao = DateTime.UtcNow
             };
 
             _context.Certificados.Add(cert);
             await _context.SaveChangesAsync();
         }
+        else if (cert.CargaHorariaHoras != cargaReal && Curso.CargaHorariaHoras > 0)
+        {
+            cert.CargaHorariaHoras = cargaReal;
+            await _context.SaveChangesAsync();
+        }
+
+        // Contagem de laboratórios práticos concluídos no curso
+        var modulosIds = ModulosOrdenados.Select(m => m.Id).ToList();
+        var labsIds = await _context.Laboratorios
+            .Where(l => l.Ativo && l.ModuloId != null && modulosIds.Contains(l.ModuloId.Value))
+            .Select(l => l.Id)
+            .ToListAsync();
+        TotalLabsCurso = labsIds.Count;
+
+        if (labsIds.Any())
+        {
+            LabsConcluidosCount = await _context.InstanciasLaboratorios
+                .Where(i => i.UsuarioId == user.Id && i.Resolvido && labsIds.Contains(i.LaboratorioId))
+                .Select(i => i.LaboratorioId)
+                .Distinct()
+                .CountAsync();
+        }
 
         Certificado = cert;
+        AssinaturaDigital = CalcularAssinaturaDigital(cert);
+        UrlValidacaoPublica = $"{Request.Scheme}://{Request.Host}/Certificados/Validar?codigo={Uri.EscapeDataString(cert.CodigoAutenticidade)}";
+
         return Page();
     }
 }

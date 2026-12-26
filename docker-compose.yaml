@@ -1,0 +1,66 @@
+name: ava_academico
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: ava_academico_sql
+    restart: always
+    mem_limit: 1024m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - NET_RAW
+      - SYS_ADMIN
+      - MKNOD
+      - SYS_CHROOT
+      - AUDIT_WRITE
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_MEMORY_LIMIT_MB: "768"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set in .env}
+    volumes:
+      - ava_sqlserver_data:/var/opt/mssql
+    networks:
+      - default
+
+  webapp:
+    build: .
+    container_name: ava_academico_app
+    depends_on:
+      - sqlserver
+    restart: always
+    mem_limit: 512m
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:8086:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ConnectionStrings__DefaultConnection: >-
+        Server=sqlserver,1433;Database=AvaAcademicoDb;User Id=sa;
+        Password=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set in .env};
+        Encrypt=True;TrustServerCertificate=True;
+      Seed__AdminEmail: ${AVA_ADMIN_EMAIL:-admin@ejsistemaseautomacao.com.br}
+      Seed__AdminPassword: ${AVA_ADMIN_PASSWORD:?AVA_ADMIN_PASSWORD must be set in .env}
+      Seed__AlunoEmail: ${AVA_ALUNO_EMAIL:-}
+      Seed__AlunoPassword: ${AVA_ALUNO_PASSWORD:-}
+      LabRunner__Url: ${LAB_RUNNER_URL:-}
+      LabRunner__Token: ${LAB_RUNNER_TOKEN:-}
+    volumes:
+      - ava_dataprotection_keys:/home/app/.aspnet/DataProtection-Keys
+      - ava_uploads:/app/wwwroot/uploads
+      - ava_videos:/app/wwwroot/videos
+    networks:
+      - default
+
+volumes:
+  ava_sqlserver_data:
+  ava_dataprotection_keys:
+  ava_uploads:
+  ava_videos:

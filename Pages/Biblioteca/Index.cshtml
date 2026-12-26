@@ -92,7 +92,7 @@ else
                         </div>
 
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1" onclick="abrirLeitorPdf(@livro.Id, '@Html.Raw(livro.Titulo.Replace("'", "\\'"))')">
+                            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1" data-livro-id="@livro.Id" data-livro-titulo="@livro.Titulo" onclick="abrirLeitorPdf(this.dataset.livroId, this.dataset.livroTitulo)">
                                 <i class="bi bi-book me-1"></i> Ler Online
                             </button>
                             <a href="/Biblioteca/Ler?id=@livro.Id&download=true" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Baixar PDF">
@@ -116,6 +116,9 @@ else
                     <h6 class="modal-title fw-bold mb-0" id="modalTituloLivro">Leitor de PDF</h6>
                 </div>
                 <div class="d-flex align-items-center gap-2">
+                    <a id="btnNovaAbaModal" href="#" target="_blank" rel="noopener" class="btn btn-outline-light btn-sm rounded-pill px-3">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Nova Aba
+                    </a>
                     <a id="btnDownloadModal" href="#" class="btn btn-outline-light btn-sm rounded-pill px-3">
                         <i class="bi bi-download me-1"></i> Baixar Arquivo
                     </a>
@@ -131,11 +134,23 @@ else
 
 <script>
     function abrirLeitorPdf(livroId, titulo) {
+        const url = `/Biblioteca/Ler?id=${livroId}`;
         document.getElementById("modalTituloLivro").textContent = titulo;
-        document.getElementById("iframePdfViewer").src = `/Biblioteca/Ler?id=${livroId}`;
-        document.getElementById("btnDownloadModal").href = `/Biblioteca/Ler?id=${livroId}&download=true`;
-        
-        const modal = new bootstrap.Modal(document.getElementById('modalLeitorPdf'));
+        document.getElementById("iframePdfViewer").src = url;
+        document.getElementById("btnNovaAbaModal").href = url;
+        document.getElementById("btnDownloadModal").href = `${url}&download=true`;
+
+        const modalEl = document.getElementById('modalLeitorPdf');
+        const modal = new bootstrap.Modal(modalEl);
         modal.show();
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const modalEl = document.getElementById('modalLeitorPdf');
+        if (modalEl) {
+            modalEl.addEventListener('hidden.bs.modal', function () {
+                document.getElementById("iframePdfViewer").src = "";
+            });
+        }
+    });
 </script>

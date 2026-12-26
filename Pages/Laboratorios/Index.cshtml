@@ -1,0 +1,507 @@
+@page
+@model AvaAcademico.Pages.Laboratorios.IndexModel
+@{
+    ViewData["Title"] = "Laboratórios Práticos VPN";
+}
+
+<!-- Cabeçalho da Central de Laboratórios -->
+<div class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1 fw-semibold">
+                    <i class="bi bi-shield-lock-fill me-1"></i> Ambiente Privado WireGuard VPN (10.66.66.1)
+                </span>
+                @if (Model.RunnerDisponivel)
+                {
+                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 fw-semibold">
+                        <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i> Orquestrador Online
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3 py-1 fw-semibold">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i> Orquestrador Offline
+                    </span>
+                }
+            </div>
+            <h2 class="fw-bold text-dark mb-1" style="font-size: 1.6rem;">
+                <i class="bi bi-cpu-fill text-primary me-2"></i>Central de Laboratórios Práticos
+            </h2>
+            <p class="text-muted small mb-0">
+                Inicie ambientes isolados sob demanda via VPN WireGuard, resolva os desafios práticos de cada módulo e conquiste emblemas exclusivos.
+            </p>
+        </div>
+
+        <div class="p-3 bg-light rounded-3 border" style="min-width: 240px;">
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+                <span class="text-muted fw-semibold">Progresso Prático</span>
+                <span class="fw-bold text-primary">@Model.LabsConcluidosCount / @Model.TotalLabs (@Model.PercentualConcluido%)</span>
+            </div>
+            <div class="progress mb-1" style="height: 8px;">
+                <div class="progress-bar bg-success" role="progressbar" style="width: @Model.PercentualConcluido%"></div>
+            </div>
+            <div class="text-muted" style="font-size: 0.72rem;">
+                Portas efêmeras: <code>10.66.66.1:9000-9099</code>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (TempData["MensagemSucesso"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-3 mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i> @TempData["MensagemSucesso"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["MensagemErro"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-3 mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["MensagemErro"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (!Model.RunnerDisponivel)
+{
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4 d-flex align-items-center gap-3">
+        <i class="bi bi-exclamation-triangle-fill fs-4 flex-shrink-0"></i>
+        <div class="small">
+            <strong>Serviço de Laboratórios Indisponível:</strong> o <code>ava-lab-runner</code> na VPS não respondeu. Verifique o serviço no servidor e sua conexão WireGuard VPN.
+        </div>
+    </div>
+}
+
+<!-- PAINEL DE LABORATÓRIO ATIVO EM EXECUÇÃO -->
+@if (Model.InstanciaAtiva != null)
+{
+    var inst = Model.InstanciaAtiva;
+    var labAtivo = inst.Laboratorio;
+    bool isSshAtivo = labAtivo.PortaPadraoContainer == 22 || (labAtivo.ImagemDocker?.Contains("shell", StringComparison.OrdinalIgnoreCase) ?? false);
+    var acessoAtivo = $"http://10.66.66.1:{inst.PortaHost}";
+
+    <div class="card border-primary border-2 shadow-sm rounded-4 bg-white p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="spinner-grow spinner-grow-sm text-success" role="status"></span>
+                <span class="badge bg-success rounded-pill px-3 py-1 fw-bold">AMBIENTE ATIVO</span>
+                <h5 class="fw-bold text-dark mb-0">@labAtivo.Titulo</h5>
+                <span class="badge bg-dark rounded-pill font-monospace small">@inst.ContainerId</span>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted small">Tempo restante:</span>
+                <span id="labTimerBadge" class="badge bg-warning text-dark fs-6 px-3 py-1 rounded-pill fw-bold" data-segundos="@inst.SegundosRestantes">--:--</span>
+                <form method="post" asp-page-handler="EstenderTempoLab" asp-route-instanciaId="@inst.Id" class="d-inline">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0" title="Adicionar +30 minutos">
+                        <i class="bi bi-plus"></i> 30m
+                    </button>
+                </form>
+                <form method="post" asp-page-handler="PararLab" asp-route-instanciaId="@inst.Id" class="d-inline" onsubmit="return confirm('Deseja encerrar este laboratório agora?');">
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                        <i class="bi bi-stop-circle-fill me-1"></i> Encerrar
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Endereço / Comando VPN -->
+        <div class="p-3 bg-light rounded-3 border d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <div class="min-w-0">
+                <div class="text-muted small fw-semibold mb-1">
+                    @(isSshAtivo ? "Comando de Conexão SSH (com WireGuard VPN ativo):" : "Endereço Privado do Alvo (com WireGuard VPN ativo):")
+                </div>
+                <div class="fs-5 fw-bold text-primary font-monospace text-break">@acessoAtivo</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold"
+                        data-copy="@acessoAtivo"
+                        onclick="copiarAcessoLab(this.dataset.copy, this)">
+                    <i class="bi bi-clipboard me-1"></i> Copiar @(isSshAtivo ? "Comando" : "Endereço")
+                </button>
+                @if (!isSshAtivo)
+                {
+                    <a href="@acessoAtivo" target="_blank" rel="noopener" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Abrir em Nova Aba
+                    </a>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(labAtivo.CenarioBriefing))
+        {
+            <div class="p-3 mb-3 rounded-3 border bg-light small" style="border-left: 4px solid #3b82f6 !important; line-height: 1.65;">
+                <div class="fw-bold text-primary mb-1"><i class="bi bi-journal-text me-1"></i> BRIEFING DO DESAFIO</div>
+                @Html.Raw(System.Net.WebUtility.HtmlEncode(labAtivo.CenarioBriefing).Replace("\r\n", "<br>").Replace("\n", "<br>"))
+            </div>
+        }
+
+        <!-- Submissão de Flag -->
+        <form method="post" asp-page-handler="SubmeterFlag" asp-route-instanciaId="@inst.Id">
+            <label class="form-label small fw-bold text-dark mb-1">
+                <i class="bi bi-flag-fill text-danger me-1"></i> Validar Flag do Laboratório:
+            </label>
+            <div class="input-group">
+                <input type="text" asp-for="FlagSubmissao" class="form-control font-monospace" placeholder="EJ{...}" required />
+                <button type="submit" class="btn btn-dark fw-semibold px-4">
+                    <i class="bi bi-send-check me-1"></i> Validar Flag
+                </button>
+            </div>
+        </form>
+    </div>
+}
+
+<!-- BARRA DE BUSCA E FILTROS -->
+<div class="card border-0 shadow-sm rounded-4 bg-white p-3 mb-4">
+    <div class="row g-2 align-items-center">
+        <div class="col-lg-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" id="buscaLabsInput" class="form-control border-start-0" placeholder="Buscar laboratório por tema, módulo ou ferramenta..." oninput="filtrarLabs()" />
+            </div>
+        </div>
+        <div class="col-lg-7 d-flex flex-wrap gap-1 justify-content-lg-end">
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 lab-filtro-btn" onclick="definirFiltroLab('todos', this)">Todos (@Model.TotalLabs)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 lab-filtro-btn" onclick="definirFiltroLab('pendentes', this)">Pendentes (@(Model.TotalLabs - Model.LabsConcluidosCount))</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 lab-filtro-btn" onclick="definirFiltroLab('concluidos', this)">Concluídos (@Model.LabsConcluidosCount)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 lab-filtro-btn" onclick="definirFiltroLab('shell', this)"><i class="bi bi-terminal me-1"></i>Terminal Web</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 lab-filtro-btn" onclick="definirFiltroLab('web', this)"><i class="bi bi-globe2 me-1"></i>Web HTTP</button>
+        </div>
+    </div>
+</div>
+
+<!-- LISTA / GRADE DOS 35 LABORATÓRIOS -->
+<div class="row row-cols-1 row-cols-md-2 g-4" id="labsGrid">
+    @foreach (var lab in Model.Laboratorios)
+    {
+        bool resolvido = Model.LabsResolvidosIds.Contains(lab.Id);
+        bool ativoAgora = Model.InstanciaAtiva?.LaboratorioId == lab.Id;
+        bool isSsh = lab.PortaPadraoContainer == 22 || (lab.ImagemDocker?.Contains("shell", StringComparison.OrdinalIgnoreCase) ?? false);
+        string tipoLab = isSsh ? "shell" : "web";
+        string difClass = lab.Dificuldade switch
+        {
+            "Iniciante" => "bg-success bg-opacity-10 text-success",
+            "Avançado" => "bg-danger bg-opacity-10 text-danger",
+            _ => "bg-warning bg-opacity-10 text-warning"
+        };
+        string collapseId = $"labDetalhes_{lab.Id}";
+
+        <div class="col lab-card-col"
+             data-status="@(resolvido ? "concluidos" : "pendentes")"
+             data-tipo="@tipoLab"
+             data-search="@($"{lab.Modulo?.Ordem} {lab.Modulo?.Titulo} {lab.Titulo} {lab.VetorAtaque} {lab.Descricao}".ToLowerInvariant())">
+            <div class="card course-card h-100 rounded-4 bg-white p-4 shadow-sm d-flex flex-column justify-content-between @(ativoAgora ? "border-primary border-2" : (resolvido ? "border-success border-opacity-50" : ""))">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-1">
+                            @if (lab.Modulo != null)
+                            {
+                                <span class="badge bg-light text-primary border rounded-pill px-2 py-1 small fw-semibold">
+                                    Mód. @lab.Modulo.Ordem.ToString("D2")
+                                </span>
+                            }
+                            <span class="badge @(isSsh ? "bg-dark text-white" : "bg-info bg-opacity-10 text-info") rounded-pill px-2 py-1 small fw-semibold">
+                                <i class="bi @(isSsh ? "bi-terminal" : "bi-globe2") me-1"></i>@(isSsh ? "Terminal Web" : "Web HTTP")
+                            </span>
+                            <span class="badge @difClass rounded-pill px-2 py-1 small fw-semibold">@lab.Dificuldade</span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-1">
+                            @if (ativoAgora)
+                            {
+                                <span class="badge bg-primary rounded-pill px-2 py-1 small">Em Execução</span>
+                            }
+                            else if (resolvido)
+                            {
+                                <span class="badge bg-success text-white rounded-pill px-2 py-1 small">
+                                    <i class="bi bi-check-circle-fill me-1"></i>Concluído
+                                </span>
+                            }
+                            <span class="badge bg-warning bg-opacity-10 text-dark rounded-pill px-2 py-1 small fw-bold">
+                                +@lab.Pontos XP
+                            </span>
+                        </div>
+                    </div>
+
+                    <h5 class="fw-bold text-dark mb-1" style="font-size: 1.05rem;">@lab.Titulo</h5>
+                    @if (lab.Modulo != null)
+                    {
+                        <div class="text-muted small mb-2">Módulo: <strong>@lab.Modulo.Titulo</strong></div>
+                    }
+                    <p class="text-secondary small mb-3 line-clamp-3" style="line-height: 1.5;">
+                        @(!string.IsNullOrWhiteSpace(lab.Descricao) ? lab.Descricao : lab.CenarioBriefing)
+                    </p>
+
+                    <!-- Detalhes Expansíveis: Briefing, Pistas e Writeup -->
+                    <div class="collapse mb-3" id="@collapseId">
+                        @if (!string.IsNullOrWhiteSpace(lab.CenarioBriefing))
+                        {
+                            <div class="p-3 bg-light rounded-3 border small mb-2" style="line-height: 1.6;">
+                                <div class="fw-bold text-primary mb-1"><i class="bi bi-journal-text me-1"></i> Briefing</div>
+                                @Html.Raw(System.Net.WebUtility.HtmlEncode(lab.CenarioBriefing).Replace("\r\n", "<br>").Replace("\n", "<br>"))
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(lab.Pistas))
+                        {
+                            var pistas = lab.Pistas.Split(new[] { "|||" }, StringSplitOptions.RemoveEmptyEntries);
+                            if (pistas.Length > 0)
+                            {
+                                <div class="p-2 px-3 bg-light rounded-3 border small mb-2">
+                                    <div class="fw-bold text-dark mb-1"><i class="bi bi-lightbulb-fill text-warning me-1"></i> Pistas (@pistas.Length)</div>
+                                    @for (int i = 0; i < pistas.Length; i++)
+                                    {
+                                        var pId = $"pista_{lab.Id}_{i}";
+                                        <div class="py-1 border-top">
+                                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" onclick="document.getElementById('@pId').classList.toggle('d-none');">
+                                                Revelar Pista #@(i + 1)
+                                            </button>
+                                            <div id="@pId" class="d-none text-secondary mt-1">@pistas[i].Trim()</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(lab.Writeup))
+                        {
+                            if (resolvido)
+                            {
+                                <div class="p-3 bg-success bg-opacity-10 rounded-3 border border-success border-opacity-25 small" style="white-space: pre-line; line-height: 1.55;">
+                                    <div class="fw-bold text-success mb-1"><i class="bi bi-unlock-fill me-1"></i> Writeup &amp; Remediação</div>
+                                    @lab.Writeup
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="p-2 px-3 bg-light rounded-3 border text-muted small">
+                                    <i class="bi bi-lock-fill me-1"></i> Writeup desbloqueado após validar a flag deste laboratório.
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <div class="pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#@collapseId">
+                        <i class="bi bi-info-circle me-1"></i> Briefing &amp; Pistas
+                    </button>
+
+                    @if (ativoAgora)
+                    {
+                        <a href="#labTimerBadge" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+                            <i class="bi bi-arrow-up-circle me-1"></i> Ver Instância Ativa
+                        </a>
+                    }
+                    else
+                    {
+                        <form method="post" asp-page-handler="IniciarLab" asp-route-labId="@lab.Id" class="m-0">
+                            <button type="submit" class="btn @(resolvido ? "btn-outline-success" : "btn-success") btn-sm rounded-pill px-3 fw-semibold" @(!Model.RunnerDisponivel ? "disabled" : null)>
+                                <i class="bi bi-play-circle-fill me-1"></i> @(resolvido ? "Reiniciar Lab" : "Iniciar Lab")
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div id="nenhumLabEncontrado" class="card border-0 shadow-sm rounded-4 bg-white p-5 text-center mt-3 d-none">
+    <i class="bi bi-cpu text-muted fs-1 mb-2"></i>
+    <h6 class="fw-bold text-dark">Nenhum laboratório encontrado</h6>
+    <p class="text-muted small mb-0">Tente buscar por outro termo ou limpar os filtros.</p>
+</div>
+
+<!-- Modal Celebratório ao Concluir Laboratório + Card Social -->
+@if (TempData["LabConcluidoNome"] != null)
+{
+    <div class="modal fade" id="modalLabConcluido" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden text-center position-relative">
+                <canvas id="canvasConfettiLab" class="position-absolute top-0 start-0 w-100 h-100" style="pointer-events: none; z-index: 10;"></canvas>
+                <div class="modal-header border-0 pb-0 justify-content-end position-relative" style="z-index: 11;">
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body px-4 pt-0 pb-4 position-relative" style="z-index: 11;">
+                    <div class="mb-3 d-inline-block">
+                        <div class="badge-hex-wrap is-unlocked mb-0" style="--badge-accent: @(TempData["BadgeCor"] ?? "#10b981"); width: 118px; height: 128px;">
+                            <div class="badge-hex-outer" style="width: 114px; height: 124px;">
+                                <div class="badge-hex-inner">
+                                    <i class="bi @(TempData["BadgeIcone"] ?? "bi-trophy-fill")" style="font-size: 3rem;"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <h6 class="text-uppercase fw-bold text-warning mb-1" style="font-size: 0.78rem; letter-spacing: 1.5px;">Laboratório VPN Concluído!</h6>
+                    <h3 class="fw-bold text-dark mb-2">@(TempData["BadgeTitulo"] ?? "Conquista Desbloqueada")</h3>
+                    <p class="text-secondary small mb-3">@(TempData["BadgeDescricao"] ?? "")</p>
+                    <div class="d-flex justify-content-center gap-2 mb-4">
+                        <span class="badge bg-primary bg-opacity-10 text-primary fs-6 px-3 py-2 rounded-pill fw-bold">
+                            <i class="bi bi-stars text-warning me-1"></i> +@(TempData["BadgeXp"] ?? "150") XP
+                        </span>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-warning text-dark rounded-pill py-2 fw-bold shadow-sm" onclick="abrirCardSocialLab()">
+                            <i class="bi bi-share-fill me-1"></i> Gerar Card para LinkedIn / Instagram (PNG)
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary rounded-pill py-2 fw-semibold" data-bs-dismiss="modal">
+                            Continuar nos Laboratórios
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalShareLabSocial" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-bottom py-3 px-4">
+                    <h5 class="modal-title fw-bold mb-0"><i class="bi bi-stars text-warning me-2"></i>Compartilhar Conquista do Laboratório</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-4 align-items-start">
+                        <div class="col-lg-8">
+                            <div class="d-flex gap-2 mb-3">
+                                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 lab-share-fmt" onclick="trocarFmtLabShare('linkedin', this)">LinkedIn / X (1200×630)</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 lab-share-fmt" onclick="trocarFmtLabShare('instagram', this)">Instagram (1080×1350)</button>
+                            </div>
+                            <div class="p-3 rounded-4 border text-center" style="background: #020617;">
+                                <canvas id="canvasShareLab" style="max-width: 100%; max-height: 450px; height: auto; border-radius: 10px;"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-lg-4 d-flex flex-column gap-3">
+                            <textarea id="captionShareLab" class="form-control small" rows="8"></textarea>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-primary rounded-pill py-2 fw-bold" onclick="baixarCardLabPng()">
+                                    <i class="bi bi-download me-1"></i> Baixar Imagem PNG (HD)
+                                </button>
+                                <button type="button" class="btn btn-outline-primary rounded-pill py-2 fw-semibold" onclick="copiarLegendaLab()">
+                                    <i class="bi bi-clipboard-check me-1"></i> Copiar Texto Pronto
+                                </button>
+                                <a href="https://www.linkedin.com/feed/?shareActive=true" target="_blank" rel="noopener" class="btn rounded-pill py-2 fw-semibold text-white" style="background-color: #0a66c2;">
+                                    <i class="bi bi-linkedin me-1"></i> Abrir LinkedIn
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<script>
+    let filtroLabAtual = 'todos';
+
+    function definirFiltroLab(filtro, btn) {
+        filtroLabAtual = filtro;
+        document.querySelectorAll('.lab-filtro-btn').forEach(b => b.className = 'btn btn-sm btn-outline-secondary rounded-pill px-3 lab-filtro-btn');
+        if (btn) btn.className = 'btn btn-sm btn-primary rounded-pill px-3 lab-filtro-btn';
+        filtrarLabs();
+    }
+
+    function filtrarLabs() {
+        const termo = (document.getElementById('buscaLabsInput')?.value || '').trim().toLowerCase();
+        let visiveis = 0;
+        document.querySelectorAll('.lab-card-col').forEach(el => {
+            const matchFiltro =
+                filtroLabAtual === 'todos' ||
+                el.dataset.status === filtroLabAtual ||
+                el.dataset.tipo === filtroLabAtual;
+            const matchBusca = termo.length === 0 || (el.dataset.search || '').includes(termo);
+            const show = matchFiltro && matchBusca;
+            el.classList.toggle('d-none', !show);
+            if (show) visiveis++;
+        });
+        document.getElementById('nenhumLabEncontrado')?.classList.toggle('d-none', visiveis > 0);
+    }
+
+    function copiarAcessoLab(texto, btn) {
+        navigator.clipboard.writeText(texto).then(() => {
+            if (btn) {
+                const orig = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Copiado!';
+                setTimeout(() => btn.innerHTML = orig, 1800);
+            }
+            if (window.showEjToast) window.showEjToast('Copiado para a área de transferência!', 'success');
+        });
+    }
+
+    // Cronômetro regressivo da instância ativa
+    const labTimerBadge = document.getElementById('labTimerBadge');
+    if (labTimerBadge) {
+        let segs = parseInt(labTimerBadge.getAttribute('data-segundos')) || 0;
+        (function tick() {
+            if (segs <= 0) {
+                labTimerBadge.textContent = 'Tempo Esgotado';
+                labTimerBadge.className = 'badge bg-danger text-white fs-6 px-3 py-1 rounded-pill fw-bold';
+                return;
+            }
+            const m = Math.floor(segs / 60);
+            const s = segs % 60;
+            labTimerBadge.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            segs--;
+            setTimeout(tick, 1000);
+        })();
+    }
+
+    @if (TempData["LabConcluidoNome"] != null)
+    {
+        <text>
+        const labShareData = {
+            titulo: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["BadgeTitulo"]?.ToString() ?? "Laboratório Concluído")),
+            descricao: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["BadgeDescricao"]?.ToString() ?? "")),
+            icone: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["BadgeIcone"]?.ToString() ?? "bi-cpu-fill")),
+            cor: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["BadgeCor"]?.ToString() ?? "#10b981")),
+            xp: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["BadgeXp"]?.ToString() ?? "150")),
+            categoria: "Laboratorio",
+            raridade: "Raro",
+            alunoNome: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AlunoNomeCompleto)),
+            patente: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AlunoPatente)),
+            data: new Date().toLocaleDateString('pt-BR')
+        };
+        let labShareFmt = 'linkedin';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const modalEl = document.getElementById('modalLabConcluido');
+            if (modalEl) new bootstrap.Modal(modalEl).show();
+        });
+
+        function abrirCardSocialLab() {
+            const m1 = bootstrap.Modal.getInstance(document.getElementById('modalLabConcluido'));
+            if (m1) m1.hide();
+            const cap = document.getElementById('captionShareLab');
+            if (cap && window.EjShareStudio) cap.value = window.EjShareStudio.buildSocialCaption('badge', labShareData);
+            new bootstrap.Modal(document.getElementById('modalShareLabSocial')).show();
+            setTimeout(() => renderLabShareCanvas(), 140);
+        }
+
+        function trocarFmtLabShare(fmt, btn) {
+            labShareFmt = fmt;
+            document.querySelectorAll('.lab-share-fmt').forEach(b => b.className = 'btn btn-sm btn-outline-secondary rounded-pill px-3 lab-share-fmt');
+            if (btn) btn.className = 'btn btn-sm btn-primary rounded-pill px-3 lab-share-fmt';
+            renderLabShareCanvas();
+        }
+
+        async function renderLabShareCanvas() {
+            const canvas = document.getElementById('canvasShareLab');
+            if (canvas && window.EjShareStudio) await window.EjShareStudio.renderBadgeCard(canvas, labShareData, labShareFmt);
+        }
+
+        function baixarCardLabPng() {
+            const canvas = document.getElementById('canvasShareLab');
+            if (canvas && window.EjShareStudio) window.EjShareStudio.downloadCanvasPng(canvas, `EJ_Academy_Lab_${labShareFmt}.png`);
+        }
+
+        function copiarLegendaLab() {
+            const box = document.getElementById('captionShareLab');
+            if (box) navigator.clipboard.writeText(box.value).then(() => window.showEjToast && showEjToast('Texto copiado!', 'success'));
+        }
+        </text>
+    }
+</script>
